@@ -56,6 +56,99 @@ public class IndiceCondado implements Comparable<IndiceCondado> {
         return arbol.buscar(new IndiceCondado(fips, "", ""));
     }
 
+    // agrega cada caso valido al historial de su condado. Los FIPS que no
+    // estan en el catalogo se agregan como condados nuevos.
+    // devuelve cuantos condados nuevos se agregaron
+    public static int llenarHistoriales(ArbolBST<IndiceCondado> arbol, ListaEnlazada<CasoDiario> casos) {
+        int nuevos = 0;
+        for (CasoDiario caso : casos) {
+            IndiceCondado indice = buscar(arbol, caso.getFips());
+            if (indice == null) {
+                indice = new IndiceCondado(caso.getFips(), caso.getCondado(), caso.getEstado());
+                arbol.insertar(indice);
+                nuevos++;
+            }
+            indice.historial.insertar(caso);
+        }
+        return nuevos;
+    }
+
+    // los condados nuevos son casi todos mayores que el ultimo del catalogo:
+    // cuelgan a la derecha y desbalancean el arbol. Se rearma por medios
+    // con su inOrden, que ya sale ordenado
+    public static void rebalancear(ArbolBST<IndiceCondado> arbol) {
+        ListaSecuencial<IndiceCondado> ordenados = new ListaSecuencial<>();
+        for (IndiceCondado indice : arbol.inOrden()) {
+            ordenados.insertar(indice);
+        }
+        arbol.construirPorMedios(ordenados);
+    }
+
+    private static final int TOP = 5;
+
+    // datos del resultado limpio para el reporte de la IA: rango de fechas,
+    // condados con casos, y los 5 condados y estados con mas casos.
+    // los casos son acumulados: el ultimo del historial es el total del condado
+    public static void llenarResumen(ArbolBST<IndiceCondado> arbol, ResumenETL resumen) {
+        ListaSecuencial<IndiceCondado> conCasos = new ListaSecuencial<>();
+        ListaSecuencial<TotalEstado> estados = new ListaSecuencial<>();
+        String minima = null;
+        String maxima = null;
+
+        for (IndiceCondado indice : arbol.inOrden()) {
+            if (indice.historial.estaVacia()) {
+                continue;
+            }
+            conCasos.insertar(indice);
+            CasoDiario ultimo = indice.historial.ultimo();
+            sumarEstado(estados, ultimo.getEstado(), ultimo.getCasos());
+
+            String primera = indice.historial.obtener(0).getFecha();
+            if (minima == null || primera.compareTo(minima) < 0) minima = primera;
+            if (maxima == null || ultimo.getFecha().compareTo(maxima) > 0) maxima = ultimo.getFecha();
+        }
+
+        resumen.setRangoFechas(minima, maxima);
+        resumen.setCondadosConCasos(conCasos.tamanio());
+
+        Ordenamiento ordenamiento = new Ordenamiento();
+        ordenamiento.insercion(conCasos, (a, b) -> Integer.compare(
+                b.historial.ultimo().getCasos(), a.historial.ultimo().getCasos()));
+        for (int i = 0; i < conCasos.tamanio() && i < TOP; i++) {
+            IndiceCondado indice = conCasos.obtener(i);
+            CasoDiario ultimo = indice.historial.ultimo();
+            resumen.getCondadosConMasCasos().insertar(ultimo.getCondado() + ", "
+                    + ultimo.getEstado() + ": " + ultimo.getCasos() + " casos");
+        }
+
+        ordenamiento.insercion(estados, (a, b) -> Long.compare(b.casos, a.casos));
+        for (int i = 0; i < estados.tamanio() && i < TOP; i++) {
+            resumen.getEstadosConMasCasos().insertar(
+                    estados.obtener(i).estado + ": " + estados.obtener(i).casos + " casos");
+        }
+    }
+
+    // sin HashMap: los estados son pocos (unos 55), se busca en la lista
+    private static void sumarEstado(ListaSecuencial<TotalEstado> estados, String estado, int casos) {
+        for (TotalEstado total : estados) {
+            if (total.estado.equals(estado)) {
+                total.casos += casos;
+                return;
+            }
+        }
+        estados.insertar(new TotalEstado(estado, casos));
+    }
+
+    private static class TotalEstado {
+        private final String estado;
+        private long casos;
+
+        private TotalEstado(String estado, long casos) {
+            this.estado = estado;
+            this.casos = casos;
+        }
+    }
+
     public String getFips() { return fips; }
     public String getNombre() { return nombre; }
     public String getEstado() { return estado; }
