@@ -6,7 +6,10 @@ import estructuras.OyenteEventos;
 import estructuras.Pila;
 import estructuras.Vertice;
 
-/** Recorrido DFS iterativo y deteccion de ciclos con estructuras propias. */
+/**
+ * Recorrido en profundidad iterativo con la pila propia del proyecto.
+ * Tambien detecta ciclos en grafos dirigidos y no dirigidos.
+ */
 public class DFS<T> {
 
     private OyenteEventos oyente;
@@ -23,6 +26,10 @@ public class DFS<T> {
         this.oyente = oyente;
     }
 
+    /**
+     * Recorre el componente del origen. Si el origen no existe, devuelve
+     * una lista vacia. Las marcas del grafo se reinician en cada llamada.
+     */
     public ListaEnlazada<T> recorrer(Grafo<T> grafo, T origen) {
         if (grafo == null) {
             throw new IllegalArgumentException("El grafo no puede ser null");
@@ -30,6 +37,7 @@ public class DFS<T> {
 
         ListaEnlazada<T> resultado = new ListaEnlazada<>();
         grafo.reiniciarRecorrido();
+
         Vertice<T> inicial = grafo.buscarVertice(origen);
         if (inicial == null) {
             return resultado;
@@ -65,32 +73,43 @@ public class DFS<T> {
                 }
             }
         }
+
         return resultado;
     }
 
+    /** Devuelve true si cualquier componente del grafo contiene un ciclo. */
     public boolean tieneCiclo(Grafo<T> grafo) {
         return !ejemploCiclo(grafo).estaVacia();
     }
 
+    /**
+     * Devuelve un ciclo cerrado (el primer dato se repite al final), o una
+     * lista vacia cuando el grafo no contiene ciclos.
+     */
     public ListaEnlazada<T> ejemploCiclo(Grafo<T> grafo) {
         if (grafo == null) {
             throw new IllegalArgumentException("El grafo no puede ser null");
         }
-        return grafo.esDirigido() ? cicloDirigido(grafo) : cicloNoDirigido(grafo);
+        return grafo.esDirigido()
+                ? cicloDirigido(grafo)
+                : cicloNoDirigido(grafo);
     }
 
     private ListaEnlazada<T> cicloNoDirigido(Grafo<T> grafo) {
         grafo.reiniciarRecorrido();
+
         for (Vertice<T> raiz : grafo.getVertices()) {
             if (raiz.isVisitado()) {
                 continue;
             }
+
             Pila<Vertice<T>> pila = new Pila<>();
             raiz.setVisitado(true);
             pila.apilar(raiz);
 
             while (!pila.estaVacia()) {
                 Vertice<T> actual = pila.desapilar();
+
                 for (Vertice<T> vecino : actual.getAdyacentes()) {
                     if (!vecino.isVisitado()) {
                         vecino.setVisitado(true);
@@ -102,24 +121,30 @@ public class DFS<T> {
                 }
             }
         }
+
         return new ListaEnlazada<>();
     }
 
     private ListaEnlazada<T> cicloDirigido(Grafo<T> grafo) {
         grafo.reiniciarRecorrido();
+
         for (Vertice<T> raiz : grafo.getVertices()) {
             if (raiz.getDistancia() != 0) {
                 continue;
             }
+
             Pila<Marco<T>> pila = new Pila<>();
-            raiz.setDistancia(1);
+            raiz.setDistancia(1); // gris: esta en la ruta activa
             pila.apilar(new Marco<>(raiz));
 
             while (!pila.estaVacia()) {
                 Marco<T> marco = pila.cima();
                 Vertice<T> actual = marco.vertice;
+
                 if (marco.siguiente < actual.getAdyacentes().tamanio()) {
-                    Vertice<T> vecino = actual.getAdyacentes().obtener(marco.siguiente++);
+                    Vertice<T> vecino = actual.getAdyacentes()
+                            .obtener(marco.siguiente++);
+
                     if (vecino.getDistancia() == 0) {
                         vecino.setAnterior(actual);
                         vecino.setDistancia(1);
@@ -129,20 +154,23 @@ public class DFS<T> {
                     }
                 } else {
                     pila.desapilar();
-                    actual.setDistancia(2);
+                    actual.setDistancia(2); // negro: ya termino
                     actual.setVisitado(true);
                 }
             }
         }
+
         return new ListaEnlazada<>();
     }
 
     private ListaEnlazada<T> construirCicloNoDirigido(
             Vertice<T> extremoA, Vertice<T> extremoB) {
         Vertice<T> comun = extremoA;
+
         while (comun != null && !esAntecesor(comun, extremoB)) {
             comun = comun.getAnterior();
         }
+
         if (comun == null) {
             return new ListaEnlazada<>();
         }
@@ -164,6 +192,7 @@ public class DFS<T> {
         while (!ladoB.estaVacia()) {
             ciclo.insertar(ladoB.desapilar());
         }
+
         ciclo.insertar(extremoA.getDato());
         return ciclo;
     }
@@ -183,10 +212,12 @@ public class DFS<T> {
             Vertice<T> actual, Vertice<T> antecesor) {
         Pila<T> inversa = new Pila<>();
         Vertice<T> cursor = actual;
+
         while (cursor != antecesor) {
             inversa.apilar(cursor.getDato());
             cursor = cursor.getAnterior();
         }
+
         ListaEnlazada<T> ciclo = new ListaEnlazada<>();
         ciclo.insertar(antecesor.getDato());
         while (!inversa.estaVacia()) {
