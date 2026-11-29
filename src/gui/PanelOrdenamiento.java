@@ -2,6 +2,8 @@ package gui;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -43,10 +45,15 @@ public class PanelOrdenamiento extends JPanel {
         JButton comparar = new JButton("Ranking: insercion vs seleccion");
         JButton dfs = new JButton("DFS y ciclos");
 
-        comparar.addActionListener(e -> Componentes.enSegundoPlano(comparar, salida,
-                () -> mostrarRanking(fecha.getText().trim(), cuantos.getText().trim())));
-        dfs.addActionListener(e -> Componentes.enSegundoPlano(dfs, salida,
-                () -> mostrarDfs(fips.getText().trim())));
+        comparar.addActionListener(e -> {
+            String fechaElegida = fecha.getText().trim();
+            String topElegido = cuantos.getText().trim();
+            Componentes.enSegundoPlano(comparar, salida, () -> mostrarRanking(fechaElegida, topElegido));
+        });
+        dfs.addActionListener(e -> {
+            String fipsElegido = fips.getText().trim();
+            Componentes.enSegundoPlano(dfs, salida, () -> mostrarDfs(fipsElegido));
+        });
 
         JPanel controles = new JPanel(new FlowLayout(FlowLayout.LEFT));
         controles.add(new JLabel("Fecha:"));
@@ -65,11 +72,22 @@ public class PanelOrdenamiento extends JPanel {
     }
 
     private String mostrarRanking(String fecha, String textoTop) {
+        if (!fecha.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+            return "Escribe la fecha con el formato AAAA-MM-DD.";
+        }
+        try {
+            LocalDate.parse(fecha);
+        } catch (DateTimeParseException e) {
+            return "La fecha " + fecha + " no es válida.";
+        }
         int top = leerTop(textoTop);
         EjecutorETL etl = Componentes.etlListo(estado);
         ListaEnlazada<CasoDiario> validos = etl.getCasosValidos();
 
         ListaSecuencial<CasoDiario> porInsercion = copiarDeFecha(validos, fecha);
+        if (porInsercion.estaVacia()) {
+            return "No hay casos válidos para " + fecha + ".";
+        }
         ListaSecuencial<CasoDiario> porSeleccion = new ListaSecuencial<>();
         for (CasoDiario caso : porInsercion) {
             porSeleccion.insertar(caso);
@@ -96,18 +114,31 @@ public class PanelOrdenamiento extends JPanel {
         texto.append(String.format("%-12s %15d %15d %12.3f%n%n", "Seleccion",
                 seleccion.getComparaciones(), seleccion.getIntercambios(), tiempoSeleccion));
 
-        texto.append("Top ").append(top).append(" (ambos metodos producen el mismo orden):\n");
+        boolean coinciden = rankingCoincide(porInsercion, porSeleccion);
+        if (!coinciden) {
+            texto.append("Los algoritmos produjeron rankings distintos.\n");
+        }
         int limite = Math.min(top, porInsercion.tamanio());
+        texto.append("Top ").append(limite)
+                .append(coinciden ? " (ambos métodos):\n" : " (inserción / selección):\n");
         for (int i = 0; i < limite; i++) {
             CasoDiario caso = porInsercion.obtener(i);
-            texto.append(String.format("%2d. %s | %s | casos=%d%n", i + 1,
+            texto.append(String.format("%2d. %s | %s | casos=%d", i + 1,
                     caso.getFips(), caso.getCondado(), caso.getCasos()));
+            if (!coinciden) {
+                CasoDiario seleccionado = porSeleccion.obtener(i);
+                texto.append(String.format(" / %s | %s | casos=%d", seleccionado.getFips(),
+                        seleccionado.getCondado(), seleccionado.getCasos()));
+            }
+            texto.append('\n');
         }
-        texto.append("\nCoinciden: ").append(rankingCoincide(porInsercion, porSeleccion) ? "si" : "no");
         return texto.toString();
     }
 
     private String mostrarDfs(String fips) {
+        if (!fips.matches("[0-9]{5}")) {
+            return "Escribe un FIPS de cinco dígitos, por ejemplo 01001.";
+        }
         EjecutorETL etl = Componentes.etlListo(estado);
         Grafo<Condado> grafo = etl.getGrafo();
         Condado origen = buscarPorFips(grafo, fips);
