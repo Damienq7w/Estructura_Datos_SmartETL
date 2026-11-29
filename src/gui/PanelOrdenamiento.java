@@ -9,7 +9,15 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
+import algoritmos.DFS;
+import algoritmos.Ordenamiento;
+import etl.EjecutorETL;
+import estructuras.Grafo;
+import estructuras.ListaEnlazada;
+import estructuras.ListaSecuencial;
 import menu.EstadoETL;
+import model.CasoDiario;
+import model.Condado;
 
 /**
  * Pestana Ordenamiento: ranking de una fecha con insercion y con seleccion,
@@ -31,14 +39,14 @@ public class PanelOrdenamiento extends JPanel {
 
         JTextField fecha = new JTextField("2021-03-07", 10);
         JTextField cuantos = new JTextField("10", 4);
+        JTextField fips = new JTextField("01001", 6);
         JButton comparar = new JButton("Ranking: insercion vs seleccion");
         JButton dfs = new JButton("DFS y ciclos");
 
-        // TODO Kenneth: ranking con los dos metodos y tabla de comparaciones; DFS desde un FIPS
         comparar.addActionListener(e -> Componentes.enSegundoPlano(comparar, salida,
-                () -> "Pendiente (Kenneth): ranking"));
+                () -> mostrarRanking(fecha.getText().trim(), cuantos.getText().trim())));
         dfs.addActionListener(e -> Componentes.enSegundoPlano(dfs, salida,
-                () -> "Pendiente (Kenneth): DFS"));
+                () -> mostrarDfs(fips.getText().trim())));
 
         JPanel controles = new JPanel(new FlowLayout(FlowLayout.LEFT));
         controles.add(new JLabel("Fecha:"));
@@ -46,11 +54,136 @@ public class PanelOrdenamiento extends JPanel {
         controles.add(new JLabel("Top:"));
         controles.add(cuantos);
         controles.add(comparar);
+        controles.add(new JLabel("FIPS DFS:"));
+        controles.add(fips);
         controles.add(dfs);
         add(Componentes.conResultado(controles, salida), BorderLayout.CENTER);
     }
 
     public static void main(String[] args) throws Exception {
         Componentes.mostrarSolo("Prueba: PanelOrdenamiento", new PanelOrdenamiento(Componentes.estadoDePrueba()));
+    }
+
+    private String mostrarRanking(String fecha, String textoTop) {
+        int top = leerTop(textoTop);
+        EjecutorETL etl = Componentes.etlListo(estado);
+        ListaEnlazada<CasoDiario> validos = etl.getCasosValidos();
+
+        Ordenamiento insercion = new Ordenamiento();
+        long inicioInsercion = System.nanoTime();
+        ListaSecuencial<CasoDiario> porInsercion = insercion.rankingPorCasosEnFecha(validos, fecha);
+        double tiempoInsercion = (System.nanoTime() - inicioInsercion) / 1_000_000.0;
+
+        ListaSecuencial<CasoDiario> porSeleccion = copiarDeFecha(validos, fecha);
+        Ordenamiento seleccion = new Ordenamiento();
+        long inicioSeleccion = System.nanoTime();
+        seleccion.seleccion(porSeleccion, (a, b) -> compararCasosDescendente(a, b));
+        double tiempoSeleccion = (System.nanoTime() - inicioSeleccion) / 1_000_000.0;
+
+        StringBuilder texto = new StringBuilder();
+        texto.append("Ranking de casos para ").append(fecha)
+                .append(" (").append(porInsercion.tamanio()).append(" registros)\n\n");
+        texto.append(String.format("%-12s %15s %15s %12s%n", "Metodo", "Comparaciones",
+                "Intercambios", "Tiempo ms"));
+        texto.append(String.format("%-12s %15d %15d %12.3f%n", "Insercion",
+                insercion.getComparaciones(), insercion.getIntercambios(), tiempoInsercion));
+        texto.append(String.format("%-12s %15d %15d %12.3f%n%n", "Seleccion",
+                seleccion.getComparaciones(), seleccion.getIntercambios(), tiempoSeleccion));
+
+        texto.append("Top ").append(top).append(" (ambos metodos producen el mismo orden):\n");
+        int limite = Math.min(top, porInsercion.tamanio());
+        for (int i = 0; i < limite; i++) {
+            CasoDiario caso = porInsercion.obtener(i);
+            texto.append(String.format("%2d. %s | %s | casos=%d%n", i + 1,
+                    caso.getFips(), caso.getCondado(), caso.getCasos()));
+        }
+        texto.append("\nCoinciden: ").append(rankingCoincide(porInsercion, porSeleccion) ? "si" : "no");
+        return texto.toString();
+    }
+
+    private String mostrarDfs(String fips) {
+        EjecutorETL etl = Componentes.etlListo(estado);
+        Grafo<Condado> grafo = etl.getGrafo();
+        Condado origen = buscarPorFips(grafo, fips);
+        if (origen == null) {
+            return "No existe un condado con FIPS " + fips + ".";
+        }
+
+        DFS<Condado> dfs = new DFS<>();
+        ListaEnlazada<Condado> recorrido = dfs.recorrer(grafo, origen);
+        ListaEnlazada<Condado> ciclo = dfs.ejemploCiclo(grafo);
+        StringBuilder texto = new StringBuilder();
+        texto.append("DFS desde ").append(origen.getFips()).append(" ")
+                .append(origen.getNombre()).append("\n");
+        texto.append("Alcanza ").append(recorrido.tamanio()).append(" condados. Primeros 20:\n");
+        int posicion = 0;
+        for (Condado condado : recorrido) {
+            if (posicion++ == 20) {
+                break;
+            }
+            texto.append(String.format("%2d. %s %s%n", posicion, condado.getFips(),
+                    condado.getNombre()));
+        }
+        texto.append("\nTiene ciclo: ").append(!ciclo.estaVacia() ? "si" : "no");
+        if (!ciclo.estaVacia()) {
+            texto.append("\nEjemplo: ");
+            for (Condado condado : ciclo) {
+                if (texto.charAt(texto.length() - 1) != ' ') {
+                    texto.append(" -> ");
+                }
+                texto.append(condado.getFips());
+            }
+        }
+        return texto.toString();
+    }
+
+    private static int leerTop(String texto) {
+        try {
+            int top = Integer.parseInt(texto);
+            if (top <= 0) {
+                throw new NumberFormatException();
+            }
+            return top;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("El top debe ser un entero positivo.");
+        }
+    }
+
+    private static ListaSecuencial<CasoDiario> copiarDeFecha(
+            ListaEnlazada<CasoDiario> casos, String fecha) {
+        ListaSecuencial<CasoDiario> copia = new ListaSecuencial<>();
+        for (CasoDiario caso : casos) {
+            if (fecha.equals(caso.getFecha())) {
+                copia.insertar(caso);
+            }
+        }
+        return copia;
+    }
+
+    private static int compararCasosDescendente(CasoDiario primero, CasoDiario segundo) {
+        int comparacion = Integer.compare(segundo.getCasos(), primero.getCasos());
+        return comparacion != 0 ? comparacion : primero.getFips().compareTo(segundo.getFips());
+    }
+
+    private static boolean rankingCoincide(ListaSecuencial<CasoDiario> primero,
+                                            ListaSecuencial<CasoDiario> segundo) {
+        if (primero.tamanio() != segundo.tamanio()) {
+            return false;
+        }
+        for (int i = 0; i < primero.tamanio(); i++) {
+            if (!primero.obtener(i).equals(segundo.obtener(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Condado buscarPorFips(Grafo<Condado> grafo, String fips) {
+        for (estructuras.Vertice<Condado> vertice : grafo.getVertices()) {
+            if (fips.equals(vertice.getDato().getFips())) {
+                return vertice.getDato();
+            }
+        }
+        return null;
     }
 }

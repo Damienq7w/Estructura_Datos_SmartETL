@@ -9,9 +9,24 @@ public class ListaEnlazada<T> implements Iterable<T> {
     private Nodo<T> cabeza;
     private Nodo<T> cola;
     private int tamanio;
+    private OyenteEventos oyente;
+
+    public ListaEnlazada() {
+        this(null);
+    }
+
+    /** Crea una lista que avisa sus pasos al oyente, si se proporciona. */
+    public ListaEnlazada(OyenteEventos oyente) {
+        this.oyente = oyente;
+    }
+
+    public void setOyente(OyenteEventos oyente) {
+        this.oyente = oyente;
+    }
 
     // agrega al final usando la cola, sin recorrer nada
     public void insertar(T dato) {
+        avisar("INSERTAR", "dato=" + String.valueOf(dato));
         Nodo<T> nuevo = new Nodo<>(dato);
         if (cabeza == null) {
             cabeza = nuevo;
@@ -21,10 +36,13 @@ public class ListaEnlazada<T> implements Iterable<T> {
             cola = nuevo;
         }
         tamanio++;
+        avisar("ENLAZAR", "dato=" + String.valueOf(dato)
+                + ", tamanio=" + tamanio);
     }
 
     // agrega antes de la cabeza
     public void insertarAlInicio(T dato) {
+        avisar("INSERTAR", "dato=" + String.valueOf(dato));
         Nodo<T> nuevo = new Nodo<>(dato);
         if (cabeza == null) {
             cabeza = nuevo;
@@ -34,6 +52,8 @@ public class ListaEnlazada<T> implements Iterable<T> {
             cabeza = nuevo;
         }
         tamanio++;
+        avisar("ENLAZAR", "dato=" + String.valueOf(dato)
+                + ", tamanio=" + tamanio);
     }
 
     // camina desde la cabeza hasta la posicion pedida
@@ -53,6 +73,8 @@ public class ListaEnlazada<T> implements Iterable<T> {
         Nodo<T> actual = cabeza;
         Nodo<T> anterior = null;
         while (actual != null) {
+            avisar("COMPARAR", "buscado=" + String.valueOf(dato)
+                    + ", actual=" + String.valueOf(actual.getDato()));
             if (actual.getDato().equals(dato)) {
                 if (anterior == null) {
                     cabeza = actual.getSiguiente();
@@ -63,6 +85,8 @@ public class ListaEnlazada<T> implements Iterable<T> {
                     cola = anterior;
                 }
                 tamanio--;
+                avisar("ENLAZAR", "eliminado=" + String.valueOf(dato)
+                        + ", tamanio=" + tamanio);
                 return true;
             }
             anterior = actual;
@@ -82,6 +106,12 @@ public T ultimo() {
 }
 
     public boolean estaVacia() { return tamanio == 0; }
+
+    private void avisar(String accion, String detalle) {
+        if (oyente != null) {
+            oyente.evento("LISTA_ENLAZADA", accion, detalle);
+        }
+    }
 
     // imprime solo los primeros n, no toda la lista
     public void mostrar(int n) {
