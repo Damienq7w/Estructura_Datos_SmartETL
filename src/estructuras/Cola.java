@@ -5,6 +5,11 @@ public class Cola<T> {
     private Nodo<T> frente;
     private Nodo<T> fin;
     private int tamanio;
+    private OyenteEventos oyente;
+
+    public void setOyente(OyenteEventos oyente) {
+        this.oyente = oyente;
+    }
 
     public void encolar(T dato) {
         Nodo<T> nuevo = new Nodo<>(dato);
@@ -12,6 +17,7 @@ public class Cola<T> {
         else fin.setSiguiente(nuevo);
         fin = nuevo;
         tamanio++;
+        avisar("ENCOLAR", String.valueOf(dato) + "; tamanio=" + tamanio);
     }
 
     public T desencolar() {
@@ -19,6 +25,7 @@ public class Cola<T> {
         frente = frente.getSiguiente();
         tamanio--;
         if (frente == null) fin = null;
+        avisar("DESENCOLAR", String.valueOf(dato) + "; tamanio=" + tamanio);
         return dato;
     }
 
@@ -35,6 +42,12 @@ public class Cola<T> {
         for (int i = 0; i < n && actual != null; i++) {
             System.out.println(actual.getDato());
             actual = actual.getSiguiente();
+        }
+    }
+
+    private void avisar(String accion, String detalle) {
+        if (oyente != null) {
+            oyente.evento("COLA", accion, detalle);
         }
     }
 }
