@@ -69,20 +69,26 @@ public class PanelOrdenamiento extends JPanel {
         EjecutorETL etl = Componentes.etlListo(estado);
         ListaEnlazada<CasoDiario> validos = etl.getCasosValidos();
 
+        ListaSecuencial<CasoDiario> porInsercion = copiarDeFecha(validos, fecha);
+        ListaSecuencial<CasoDiario> porSeleccion = new ListaSecuencial<>();
+        for (CasoDiario caso : porInsercion) {
+            porSeleccion.insertar(caso);
+        }
+        algoritmos.Comparador<CasoDiario> comparador = PanelOrdenamiento::compararCasosDescendente;
         Ordenamiento insercion = new Ordenamiento();
+        Ordenamiento seleccion = new Ordenamiento();
         long inicioInsercion = System.nanoTime();
-        ListaSecuencial<CasoDiario> porInsercion = insercion.rankingPorCasosEnFecha(validos, fecha);
+        insercion.insercion(porInsercion, comparador);
         double tiempoInsercion = (System.nanoTime() - inicioInsercion) / 1_000_000.0;
 
-        ListaSecuencial<CasoDiario> porSeleccion = copiarDeFecha(validos, fecha);
-        Ordenamiento seleccion = new Ordenamiento();
         long inicioSeleccion = System.nanoTime();
-        seleccion.seleccion(porSeleccion, (a, b) -> compararCasosDescendente(a, b));
+        seleccion.seleccion(porSeleccion, comparador);
         double tiempoSeleccion = (System.nanoTime() - inicioSeleccion) / 1_000_000.0;
 
         StringBuilder texto = new StringBuilder();
         texto.append("Ranking de casos para ").append(fecha)
                 .append(" (").append(porInsercion.tamanio()).append(" registros)\n\n");
+        texto.append("Tiempo aproximado de ordenamiento, sin filtrar ni copiar.\n");
         texto.append(String.format("%-12s %15s %15s %12s%n", "Metodo", "Comparaciones",
                 "Intercambios", "Tiempo ms"));
         texto.append(String.format("%-12s %15d %15d %12.3f%n", "Insercion",
