@@ -45,31 +45,31 @@ public class DFS<T> {
 
         Pila<Vertice<T>> pila = new Pila<>();
         pila.apilar(inicial);
-        avisar("APILAR_VECINO", "origen=" + inicial);
+        avisar("APILAR_VECINO", "origen=" + inicial, pila);
 
         while (!pila.estaVacia()) {
             Vertice<T> actual = pila.desapilar();
             avisar("DESAPILAR", "vertice=" + actual
-                    + ", pendientes=" + pila.tamanio());
+                    + ", pendientes=" + pila.tamanio(), pila);
 
             if (actual.isVisitado()) {
-                avisar("YA_VISITADO", "vertice=" + actual);
+                avisar("YA_VISITADO", "vertice=" + actual, pila);
                 continue;
             }
 
             actual.setVisitado(true);
             resultado.insertar(actual.getDato());
-            avisar("VISITAR", "vertice=" + actual);
+            avisar("VISITAR", "vertice=" + actual, pila);
 
             for (Vertice<T> vecino : actual.getAdyacentes()) {
                 if (!vecino.isVisitado()) {
                     vecino.setAnterior(actual);
                     pila.apilar(vecino);
                     avisar("APILAR_VECINO", "desde=" + actual
-                            + ", vecino=" + vecino);
+                            + ", vecino=" + vecino, pila);
                 } else {
                     avisar("YA_VISITADO", "desde=" + actual
-                            + ", vecino=" + vecino);
+                            + ", vecino=" + vecino, pila);
                 }
             }
         }
@@ -227,9 +227,18 @@ public class DFS<T> {
         return ciclo;
     }
 
-    private void avisar(String accion, String detalle) {
+    private void avisar(String accion, String detalle, Pila<Vertice<T>> pila) {
         if (oyente != null) {
-            oyente.evento("DFS", accion, detalle);
+            StringBuilder estado = new StringBuilder("[");
+            boolean primero = true;
+            for (Vertice<T> pendiente : pila) {
+                if (!primero) {
+                    estado.append(", ");
+                }
+                estado.append(pendiente);
+                primero = false;
+            }
+            oyente.evento("DFS", accion, detalle + " | pila (cima a fondo)=" + estado.append(']'));
         }
     }
 

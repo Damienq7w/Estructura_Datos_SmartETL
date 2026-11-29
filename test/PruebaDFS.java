@@ -1,6 +1,7 @@
 import algoritmos.DFS;
 import estructuras.Grafo;
 import estructuras.ListaEnlazada;
+import estructuras.Vertice;
 import etl.EjecutorETL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -61,10 +62,25 @@ public class PruebaDFS {
         etl.transformar();
 
         Grafo<Condado> grafo = etl.getGrafo();
-        Condado origen = grafo.getVertices().obtener(0).getDato();
+        Condado origen = null;
+        for (Vertice<Condado> vertice : grafo.getVertices()) {
+            if ("01001".equals(vertice.getDato().getFips())) {
+                origen = vertice.getDato();
+                break;
+            }
+        }
+        comprobar("Autauga existe en el grafo de prueba", origen != null);
         ListaEnlazada<Condado> recorrido = new DFS<Condado>().recorrer(grafo, origen);
-        comprobar("DFS funciona con el grafo construido por el ETL",
-                !recorrido.estaVacia() && recorrido.obtener(0).equals(origen));
+        // Desde Autauga se apilan Chilton y Elmore. Desde Elmore, Montgomery
+        // queda encima de Chilton y por eso se visita primero.
+        String[] esperado = {"01001", "01051", "01101", "01021"};
+        comprobar("DFS visita exactamente cuatro condados", recorrido.tamanio() == esperado.length);
+        int posicion = 0;
+        for (Condado condado : recorrido) {
+            String fipsEsperado = esperado[posicion++];
+            comprobar("Posicion " + posicion + ": " + fipsEsperado,
+                    fipsEsperado.equals(condado.getFips()));
+        }
     }
 
     private static Grafo<String> grafoDeEjemplo() {

@@ -22,6 +22,19 @@ public class PruebaDFSBitacora {
         comprobar("Registra DESAPILAR", existe(bitacora, "DESAPILAR"));
         comprobar("Registra VISITAR", existe(bitacora, "VISITAR"));
         comprobar("Registra YA_VISITADO", existe(bitacora, "YA_VISITADO"));
+        String[] pilas = {
+            "[A]", "[]", "[]", "[B]", "[C, B]", "[B]", "[B]", "[B]", "[D, B]",
+            "[B]", "[B]", "[B, B]", "[B, B]", "[B]", "[B]", "[B]", "[B]", "[]", "[]"
+        };
+        comprobar("La traza contiene todos los pasos", bitacora.tamanio() == pilas.length);
+        int paso = 0;
+        for (Evento evento : bitacora.eventos()) {
+            String esperado = " | pila (cima a fondo)=" + pilas[paso++];
+            if (!evento.getDetalle().endsWith(esperado)) {
+                throw new AssertionError("Pila incorrecta en el paso " + paso + ": " + evento.getDetalle());
+            }
+            System.out.println(paso + ". " + evento.getAccion() + " " + evento.getDetalle());
+        }
 
         PruebaPilaBitacora.guardar("dfs.md", "Flujograma del DFS", bitacora,
                 "Ejecucion real de DFS iterativo sobre un grafo con vecinos compartidos.");
