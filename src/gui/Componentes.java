@@ -47,15 +47,78 @@ public final class Componentes {
     /**
      * Panel con los controles arriba (en una tarjeta) y el resultado abajo.
      * Todas las pestanas pasan por aqui, asi el diseno se cambia en un solo lugar.
+     *
+     * El texto que escriben los botones en 'salida' se muestra como pagina con
+     * diseno (VistaResultado). Con "Ver texto plano" se ve el texto tal cual,
+     * por ejemplo para copiarlo.
      */
     public static JPanel conResultado(JComponent controles, JTextArea salida) {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
         panel.setBackground(Tema.FONDO);
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 12, 14));
         panel.add(Tema.tarjeta(controles), BorderLayout.NORTH);
-        JScrollPane desplazable = new JScrollPane(salida);
-        desplazable.setBorder(javax.swing.BorderFactory.createLineBorder(Tema.BORDE));
-        panel.add(desplazable, BorderLayout.CENTER);
+
+        javax.swing.JEditorPane vista = new javax.swing.JEditorPane("text/html", "");
+        vista.setEditable(false);
+        vista.putClientProperty(javax.swing.JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+        Runnable pintar = () -> {
+            vista.setText(VistaResultado.aHtml(salida.getText()));
+            vista.setCaretPosition(0);
+        };
+        salida.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            // setText borra y luego inserta: se pinta una sola vez, al final
+            private boolean pendiente;
+
+            private void cambio() {
+                if (!pendiente) {
+                    pendiente = true;
+                    SwingUtilities.invokeLater(() -> {
+                        pendiente = false;
+                        pintar.run();
+                    });
+                }
+            }
+
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                cambio();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                cambio();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                cambio();
+            }
+        });
+        pintar.run();
+
+        java.awt.CardLayout tarjetas = new java.awt.CardLayout();
+        JPanel cuerpo = new JPanel(tarjetas);
+        JScrollPane conDiseno = new JScrollPane(vista);
+        conDiseno.getVerticalScrollBar().setUnitIncrement(16);
+        conDiseno.setBorder(null);
+        JScrollPane plano = new JScrollPane(salida);
+        plano.setBorder(null);
+        cuerpo.add(conDiseno, "diseno");
+        cuerpo.add(plano, "plano");
+
+        javax.swing.JToggleButton verPlano = new javax.swing.JToggleButton("Ver texto plano");
+        verPlano.setFont(Tema.NORMAL.deriveFont(12f));
+        verPlano.addActionListener(e -> tarjetas.show(cuerpo, verPlano.isSelected() ? "plano" : "diseno"));
+        JPanel pie = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 3));
+        pie.setBackground(Tema.FONDO_TEXTO);
+        pie.setBorder(javax.swing.BorderFactory.createMatteBorder(1, 0, 0, 0, Tema.BORDE));
+        pie.add(verPlano);
+
+        JPanel resultado = new JPanel(new BorderLayout());
+        resultado.setBorder(javax.swing.BorderFactory.createLineBorder(Tema.BORDE));
+        resultado.add(cuerpo, BorderLayout.CENTER);
+        resultado.add(pie, BorderLayout.SOUTH);
+        panel.add(resultado, BorderLayout.CENTER);
         return panel;
     }
 

@@ -65,10 +65,12 @@ public class PanelETL extends JPanel {
         controles.add(todo);
         add(Componentes.conResultado(controles, salida), BorderLayout.CENTER);
 
-        salida.setText("Elija los datos (base real o de prueba) y pulse \"ETL completo\",\n"
-                + "o vaya paso a paso: 1. Extraer -> 2. Transformar -> 3. Cargar.\n\n"
-                + "Con la base real (1,18 millones de filas) tarda unos segundos.\n"
-                + "Las demas pestanas usan el resultado de esta.");
+        salida.setText("PROCESO ETL\n\n"
+                + "Como usar esta pestana:\n"
+                + "  - Elija los datos: base real o datos de prueba (casilla de arriba).\n"
+                + "  - Pulse ETL completo, o vaya paso a paso: 1. Extraer, 2. Transformar, 3. Cargar.\n"
+                + "  - Con la base real (1,18 millones de filas) tarda unos segundos.\n"
+                + "  - Las demas pestanas usan el resultado de esta.");
     }
 
     // ---------------------------------------------------------------

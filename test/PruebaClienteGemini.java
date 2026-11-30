@@ -49,6 +49,18 @@ public class PruebaClienteGemini {
         }
         reportar("El modelo no puede cambiar la URL", modeloMalo, "deberia rechazar '../otro'");
 
+        String lista = "{\"models\": [{\"name\": \"models/gemini-3.5-flash\", \"supportedGenerationMethods\": "
+                + "[\"generateContent\", \"countTokens\"]}, {\"name\":\"models/text-embedding-004\", "
+                + "\"supportedGenerationMethods\": [\"embedContent\"]}, {\"name\": \"models/gemini-3.5-flash-lite\", "
+                + "\"supportedGenerationMethods\": [\"generateContent\"]}]}";
+        String[] modelos = ClienteGemini.modelosDeTexto(lista);
+        reportar("Lista de modelos: solo los que generan texto", modelos.length == 2
+                && modelos[0].equals("gemini-3.5-flash") && modelos[1].equals("gemini-3.5-flash-lite"),
+                modelos.length + " modelos");
+        char[] copiada = " \"AIzaPrueba123\"\r\n".toCharArray();
+        String limpia = new String(ClienteGemini.limpiarClave(copiada));
+        reportar("Clave pegada sin espacios ni comillas", limpia.equals("AIzaPrueba123") && copiada[1] == 0, limpia);
+
         System.out.println();
         System.out.println("Pruebas OK: " + ok);
         System.out.println("Pruebas con FALLA: " + falla);

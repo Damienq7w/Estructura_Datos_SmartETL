@@ -21,9 +21,14 @@ import java.time.Duration;
  */
 public class ClienteGemini {
 
-    // el que funciona hoy con la clave del grupo
+    // el que funciona hoy con la clave del grupo; los demas son los Flash que
+    // Google documenta en ai.google.dev (noviembre 2026). Cual es gratis lo
+    // decide cada proyecto en AI Studio: el boton "Ver modelos de mi clave"
+    // pregunta la lista real y "Probar" dice si responde.
     public static final String MODELO_POR_DEFECTO = "gemini-3.5-flash";
-    public static final String[] MODELOS = { MODELO_POR_DEFECTO };
+    public static final String[] MODELOS = {
+        MODELO_POR_DEFECTO, "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"
+    };
     public static final String ORIGEN_AUTOMATICO = "Gemini (modo automatico, API)";
 
     private static final String URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -65,6 +70,23 @@ public class ClienteGemini {
             throw new IOException("Gemini no devolvio texto: " + recortar(respuesta.body(), 400));
         }
         return texto;
+    }
+
+    /** Los modelos que esta clave puede usar para generar texto (GET /v1beta/models). */
+    public String[] listarModelos() throws IOException, InterruptedException {
+        HttpRequest pedido = HttpRequest.newBuilder(URI.create(URL_BASE + "?pageSize=1000"))
+                .timeout(Duration.ofSeconds(30))
+                .header("x-goog-api-key", new String(clave))
+                .GET()
+                .build();
+        HttpResponse<String> respuesta = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(20)).build()
+                .send(pedido, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (respuesta.statusCode() != 200) {
+            throw new IOException("Gemini respondio HTTP " + respuesta.statusCode() + ": "
+                    + recortar(mensajeDeError(respuesta.body()), 400));
+        }
+        return modelosDeTexto(respuesta.body());
     }
 
     // ---------------------------------------------------------------
@@ -127,6 +149,62 @@ public class ClienteGemini {
             desde = fin[0];
         }
         return texto.toString();
+    }
+
+    /**
+     * Nombres de los modelos que soportan generateContent, sin el prefijo
+     * "models/". Cada modelo es un objeto que empieza con "name"; se mira el
+     * trozo hasta el siguiente "name" de modelo.
+     */
+    public static String[] modelosDeTexto(String json) {
+        String marca = "\"name\": \"models/";
+        String compacto = json.replace("\"name\":\"models/", marca);
+        int cantidad = 0;
+        for (int i = compacto.indexOf(marca); i >= 0; i = compacto.indexOf(marca, i + 1)) {
+            cantidad++;
+        }
+        String[] nombres = new String[cantidad];
+        int usados = 0;
+        int i = compacto.indexOf(marca);
+        while (i >= 0) {
+            int inicio = i + marca.length();
+            int fin = compacto.indexOf('"', inicio);
+            int siguiente = compacto.indexOf(marca, inicio);
+            String trozo = compacto.substring(inicio, siguiente < 0 ? compacto.length() : siguiente);
+            if (fin > inicio && trozo.contains("generateContent")) {
+                nombres[usados++] = compacto.substring(inicio, fin);
+            }
+            i = siguiente;
+        }
+        String[] resultado = new String[usados];
+        for (int k = 0; k < usados; k++) {
+            resultado[k] = nombres[k];
+        }
+        return resultado;
+    }
+
+    /** Quita espacios, saltos de linea y comillas que se cuelan al copiar la clave; borra la original. */
+    public static char[] limpiarClave(char[] escrita) {
+        int desde = 0;
+        int hasta = escrita.length;
+        while (desde < hasta && sobra(escrita[desde])) {
+            desde++;
+        }
+        while (hasta > desde && sobra(escrita[hasta - 1])) {
+            hasta--;
+        }
+        char[] limpia = new char[hasta - desde];
+        for (int k = desde; k < hasta; k++) {
+            limpia[k - desde] = escrita[k];
+        }
+        for (int k = 0; k < escrita.length; k++) {
+            escrita[k] = 0;
+        }
+        return limpia;
+    }
+
+    private static boolean sobra(char c) {
+        return Character.isWhitespace(c) || c == '"' || c == 39; // 39 = comilla simple
     }
 
     /** "message" del objeto error, o el cuerpo entero si no lo trae. */

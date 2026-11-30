@@ -11,8 +11,15 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
+import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
+
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
@@ -62,13 +69,39 @@ public class PanelReporte extends JPanel {
         this.estado = estado;
 
         // --- apartado de la clave ---
-        JPasswordField campoClave = new JPasswordField(30);
+        JPasswordField campoClave = new JPasswordField(34);
         // editable por si Google cambia el nombre; hoy funciona gemini-3.5-flash
         JComboBox<String> campoModelo = new JComboBox<>(ClienteGemini.MODELOS);
         campoModelo.setEditable(true);
+        campoModelo.setPrototypeDisplayValue("gemini-3.5-flash-lite-preview");
+        JButton pegar = new JButton("Pegar");
+        JCheckBox mostrar = new JCheckBox("Mostrar");
         JButton usarClave = Tema.principal(new JButton("Usar esta clave"));
         JButton probar = new JButton("Probar");
         JButton borrarClave = new JButton("Olvidar clave");
+        JButton verModelos = new JButton("Ver modelos de mi clave");
+
+        char eco = campoClave.getEchoChar();
+        mostrar.setOpaque(false);
+        mostrar.addActionListener(e -> campoClave.setEchoChar(mostrar.isSelected() ? (char) 0 : eco));
+        Runnable pegarClave = () -> {
+            try {
+                Object copiado = Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
+                campoClave.setText(new String(ClienteGemini.limpiarClave(copiado.toString().toCharArray())));
+                salida.setText("Clave pegada. Pulse \"Probar\" para comprobarla.");
+            } catch (Exception ex) {
+                salida.setText("No hay texto copiado. Copie la clave en AI Studio y vuelva a pulsar \"Pegar\".");
+            }
+        };
+        pegar.addActionListener(e -> pegarClave.run());
+        // clic derecho -> Pegar (Swing no trae menu propio en los campos)
+        JPopupMenu menu = new JPopupMenu();
+        JMenuItem itemPegar = new JMenuItem("Pegar");
+        itemPegar.addActionListener(e -> pegarClave.run());
+        menu.add(itemPegar);
+        campoClave.setComponentPopupMenu(menu);
+        verModelos.addActionListener(e -> Componentes.enSegundoPlano(verModelos, salida,
+                () -> verModelosDeClave(campoModelo)));
         String deEntorno = System.getenv("GEMINI_API_KEY");
         if (deEntorno != null && !deEntorno.isBlank()) {
             clave = deEntorno.trim().toCharArray();
@@ -76,7 +109,7 @@ public class PanelReporte extends JPanel {
         actualizarEstadoClave(deEntorno != null && !deEntorno.isBlank() ? "de la variable GEMINI_API_KEY" : "");
 
         usarClave.addActionListener(e -> {
-            char[] escrita = campoClave.getPassword();
+            char[] escrita = ClienteGemini.limpiarClave(campoClave.getPassword());
             campoClave.setText("");
             if (escrita.length == 0) {
                 salida.setText("Escriba la clave en el campo y pulse \"Usar esta clave\".\n"
@@ -90,7 +123,7 @@ public class PanelReporte extends JPanel {
                     + "Ahora: 1. Preparar prompt y 2. Enviar a Gemini.");
         });
         probar.addActionListener(e -> {
-            char[] escrita = campoClave.getPassword();
+            char[] escrita = ClienteGemini.limpiarClave(campoClave.getPassword());
             if (escrita.length > 0) { // si hay una clave escrita, se prueba esa y queda en uso
                 campoClave.setText("");
                 borrar(clave);
@@ -110,12 +143,17 @@ public class PanelReporte extends JPanel {
         JPanel filaClave = new JPanel(new FlowLayout(FlowLayout.LEFT));
         filaClave.add(new JLabel("Clave API de Gemini:"));
         filaClave.add(campoClave);
-        filaClave.add(new JLabel("Modelo:"));
-        filaClave.add(campoModelo);
+        filaClave.add(pegar);
+        filaClave.add(mostrar);
         filaClave.add(usarClave);
         filaClave.add(probar);
         filaClave.add(borrarClave);
-        filaClave.add(estadoClave);
+
+        JPanel filaModelo = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        filaModelo.add(new JLabel("Modelo:"));
+        filaModelo.add(campoModelo);
+        filaModelo.add(verModelos);
+        filaModelo.add(estadoClave);
 
         // --- pasos del reporte ---
         JButton preparar = new JButton("1. Preparar prompt");
@@ -137,17 +175,23 @@ public class PanelReporte extends JPanel {
         filaPasos.add(leer);
         filaPasos.add(pdf);
 
-        JPanel controles = new JPanel(new GridLayout(2, 1));
+        JPanel controles = new JPanel(new GridLayout(3, 1));
         controles.add(filaClave);
+        controles.add(filaModelo);
         controles.add(filaPasos);
         add(Componentes.conResultado(controles, salida), BorderLayout.CENTER);
 
         salida.setText("REPORTE FINAL CON IA\n\n"
-                + "1. Corra el ETL en la pestana ETL.\n"
-                + "2. Escriba su clave de Gemini arriba y pulse \"Usar esta clave\"\n"
-                + "   (o deje la clave vacia y use el modo manual).\n"
-                + "3. Preparar prompt -> Enviar a Gemini -> Generar reporte PDF.\n\n"
-                + "El PDF sale en output/reportes/reporte_final.pdf con las cifras del ETL,\n"
+                + "Como crear la clave (gratis):\n"
+                + "  - Entre a aistudio.google.com/apikey con su cuenta de Google.\n"
+                + "  - Pulse \"Create API key\" y copie la clave (empieza con AIza).\n"
+                + "  - Aqui pulse \"Pegar\" (o clic derecho en el campo) y luego \"Probar\".\n"
+                + "  - Si un modelo falla, elija otro o pulse \"Ver modelos de mi clave\".\n\n"
+                + "Pasos del reporte:\n"
+                + "  - Corra el ETL en la pestana ETL.\n"
+                + "  - 1. Preparar prompt, 2. Enviar a Gemini, 3. Generar reporte PDF.\n"
+                + "  - Sin clave: modo manual (copiar el prompt en Gemini y 2b. Leer respuesta).\n\n"
+                + "El PDF sale en output/reportes/reporte_final.pdf con las cifras del ETL, "
                 + "el analisis de Gemini y los 7 flujogramas.");
     }
 
@@ -172,9 +216,35 @@ public class PanelReporte extends JPanel {
                     + "La clave queda en uso (solo en memoria). Ahora: 1. Preparar prompt -> 2. Enviar a Gemini.";
         } catch (Exception e) {
             return "LA PRUEBA FALLO con " + modelo + "\n" + e.getMessage() + "\n\n"
-                    + "Revise que la clave este bien copiada y que el modelo sea "
-                    + ClienteGemini.MODELO_POR_DEFECTO + ".";
+                    + "Revise que la clave este bien copiada. Si dice 429 o RESOURCE_EXHAUSTED, ese modelo\n"
+                    + "no tiene cuota gratis o se acabo la del dia: elija otro modelo y pulse Probar.";
         }
+    }
+
+    /** Boton "Ver modelos de mi clave": pide la lista a Google y la pone en el selector. */
+    private String verModelosDeClave(JComboBox<String> combo) throws Exception {
+        if (clave.length == 0) {
+            return "Primero pegue la clave y pulse \"Usar esta clave\" o \"Probar\".";
+        }
+        String[] modelos = new ClienteGemini(clave, ClienteGemini.MODELO_POR_DEFECTO).listarModelos();
+        if (modelos.length == 0) {
+            return "Google no devolvio modelos para esta clave.";
+        }
+        SwingUtilities.invokeLater(() -> {
+            Object actual = combo.getEditor().getItem();
+            combo.removeAllItems();
+            for (String m : modelos) {
+                combo.addItem(m);
+            }
+            combo.setSelectedItem(actual);
+        });
+        StringBuilder t = new StringBuilder("MODELOS DISPONIBLES PARA SU CLAVE\n\n");
+        t.append("Ya estan en el selector Modelo. Elija uno y pulse Probar:\n");
+        for (String m : modelos) {
+            t.append("  - ").append(m).append('\n');
+        }
+        t.append("\nLos flash y flash-lite suelen tener cuota gratis; los pro normalmente no.");
+        return t.toString();
     }
 
     /** Sobrescribe la clave vieja en memoria antes de soltarla. */
