@@ -17,11 +17,11 @@ Requisitos: Java 21 (JDK). No usa Maven ni Gradle.
 ```powershell
 python tools/preparar_base.py          # descarga data/casos_diarios.csv (48 MB, no está en el repo)
 javac -encoding UTF-8 -d bin -sourcepath "src;test" src/Main.java src/gui/*.java test/*.java
-java -Xmx4g -cp bin Main               # abre la ventana
-java -Xmx4g -cp bin Main consola       # menú de consola (el de las primeras entregas)
+java -Xmx1g -cp bin Main               # abre la ventana
+java -Xmx1g -cp bin Main consola       # menú de consola (el de las primeras entregas)
 ```
 
-`-Xmx4g` hace falta porque la base completa vive en memoria (más de un millón de objetos).
+`-Xmx1g` (o más) hace falta porque la base completa vive en memoria (más de un millón de objetos).
 Las pruebas se corren una por una: `java -cp bin PruebaArbolBST`, `java -cp bin PruebaBFS`, etc.
 Usan los datos pequeños de `data/pruebas/`, con errores puestos a propósito.
 
