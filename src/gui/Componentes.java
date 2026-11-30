@@ -53,6 +53,11 @@ public final class Componentes {
      * por ejemplo para copiarlo.
      */
     public static JPanel conResultado(JComponent controles, JTextArea salida) {
+        return conResultado(controles, salida, null);
+    }
+
+    /** Igual, pero con un dibujo a la izquierda del resultado (se puede mover el divisor). */
+    public static JPanel conResultado(JComponent controles, JTextArea salida, JComponent dibujo) {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
         panel.setBackground(Tema.FONDO);
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 12, 14));
@@ -118,7 +123,20 @@ public final class Componentes {
         resultado.setBorder(javax.swing.BorderFactory.createLineBorder(Tema.BORDE));
         resultado.add(cuerpo, BorderLayout.CENTER);
         resultado.add(pie, BorderLayout.SOUTH);
-        panel.add(resultado, BorderLayout.CENTER);
+        if (dibujo == null) {
+            panel.add(resultado, BorderLayout.CENTER);
+        } else {
+            JPanel marco = new JPanel(new BorderLayout());
+            marco.setBorder(javax.swing.BorderFactory.createLineBorder(Tema.BORDE));
+            marco.add(dibujo, BorderLayout.CENTER);
+            javax.swing.JSplitPane division = new javax.swing.JSplitPane(
+                    javax.swing.JSplitPane.HORIZONTAL_SPLIT, marco, resultado);
+            division.setResizeWeight(0.62);
+            division.setBorder(null);
+            division.setDividerSize(8);
+            division.setOpaque(false);
+            panel.add(division, BorderLayout.CENTER);
+        }
         return panel;
     }
 

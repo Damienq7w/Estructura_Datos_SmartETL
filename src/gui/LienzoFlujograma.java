@@ -176,6 +176,9 @@ public class LienzoFlujograma extends JPanel {
     private final Timer reloj = new Timer(30, e -> {
         if (isShowing()) {
             repaint();
+        } else {
+            // fuera de pantalla se detiene (si no, Java nunca termina); al volver a pintarse arranca
+            ((Timer) e.getSource()).stop();
         }
     });
 
@@ -313,6 +316,9 @@ public class LienzoFlujograma extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+        if (diagrama != null && !reloj.isRunning()) {
+            reloj.start();
+        }
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
