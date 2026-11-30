@@ -10,6 +10,27 @@ public class ArbolBST<T extends Comparable<T>> {
     // comparaciones hechas en la ultima busqueda
     private int comparaciones;
 
+    // opcional: si es null el arbol no avisa nada
+    private OyenteEventos oyente;
+
+    public ArbolBST() {
+        this(null);
+    }
+
+    public ArbolBST(OyenteEventos oyente) {
+        this.oyente = oyente;
+    }
+
+    public void setOyente(OyenteEventos oyente) {
+        this.oyente = oyente;
+    }
+
+    private void avisar(String accion, String detalle) {
+        if (oyente != null) {
+            oyente.evento("BST", accion, detalle);
+        }
+    }
+
     // baja desde la raiz hasta encontrar un lugar vacio.
     // si la clave ya existe no la repite y devuelve false
     public boolean insertar(T dato) {
@@ -21,28 +42,35 @@ public class ArbolBST<T extends Comparable<T>> {
         if (raiz == null) {
             raiz = nuevo;
             cantidad++;
+            avisar("INSERTAR", "clave=" + dato + " (raiz)");
             return true;
         }
 
         NodoArbol<T> actual = raiz;
         while (true) {
             int resultado = dato.compareTo(actual.getDato());
+            avisar("COMPARAR", "clave=" + dato + ", nodo=" + actual.getDato());
 
             if (resultado == 0) {
+                avisar("REPETIDO", "clave=" + dato);
                 return false;
             }
 
             if (resultado < 0) {
+                avisar("IR_IZQUIERDA", "clave=" + dato + " < nodo=" + actual.getDato());
                 if (actual.getIzquierdo() == null) {
                     actual.setIzquierdo(nuevo);
                     cantidad++;
+                    avisar("INSERTAR", "clave=" + dato + ", hijo izquierdo de " + actual.getDato());
                     return true;
                 }
                 actual = actual.getIzquierdo();
             } else {
+                avisar("IR_DERECHA", "clave=" + dato + " > nodo=" + actual.getDato());
                 if (actual.getDerecho() == null) {
                     actual.setDerecho(nuevo);
                     cantidad++;
+                    avisar("INSERTAR", "clave=" + dato + ", hijo derecho de " + actual.getDato());
                     return true;
                 }
                 actual = actual.getDerecho();
@@ -62,16 +90,21 @@ public class ArbolBST<T extends Comparable<T>> {
         while (actual != null) {
             comparaciones++;
             int resultado = dato.compareTo(actual.getDato());
+            avisar("COMPARAR", "clave=" + dato + ", nodo=" + actual.getDato());
 
             if (resultado == 0) {
+                avisar("ENCONTRADO", "clave=" + dato + ", comparaciones=" + comparaciones);
                 return actual.getDato();
             }
             if (resultado < 0) {
+                avisar("IR_IZQUIERDA", "clave=" + dato + " < nodo=" + actual.getDato());
                 actual = actual.getIzquierdo();
             } else {
+                avisar("IR_DERECHA", "clave=" + dato + " > nodo=" + actual.getDato());
                 actual = actual.getDerecho();
             }
         }
+        avisar("NO_ENCONTRADO", "clave=" + dato + ", comparaciones=" + comparaciones);
         return null;
     }
 
@@ -183,6 +216,61 @@ public class ArbolBST<T extends Comparable<T>> {
         insertar(ordenados.obtener(medio));
         insertarMedios(ordenados, desde, medio - 1);
         insertarMedios(ordenados, medio + 1, hasta);
+    }
+
+    // quita el dato del arbol; devuelve false si no estaba.
+    // tres casos: hoja, un solo hijo y dos hijos
+    public boolean eliminar(T dato) {
+        if (dato == null) {
+            return false;
+        }
+
+        // buscar el nodo y recordar a su padre
+        NodoArbol<T> padre = null;
+        NodoArbol<T> actual = raiz;
+        while (actual != null) {
+            int resultado = dato.compareTo(actual.getDato());
+            if (resultado == 0) {
+                break;
+            }
+            padre = actual;
+            if (resultado < 0) {
+                actual = actual.getIzquierdo();
+            } else {
+                actual = actual.getDerecho();
+            }
+        }
+        if (actual == null) {
+            return false;
+        }
+
+        // caso 3, dos hijos: se copia el sucesor (el menor del subarbol
+        // derecho) y el nodo que se quita pasa a ser el sucesor, que
+        // nunca tiene hijo izquierdo: queda un caso 1 o 2
+        if (actual.getIzquierdo() != null && actual.getDerecho() != null) {
+            NodoArbol<T> padreSucesor = actual;
+            NodoArbol<T> sucesor = actual.getDerecho();
+            while (sucesor.getIzquierdo() != null) {
+                padreSucesor = sucesor;
+                sucesor = sucesor.getIzquierdo();
+            }
+            actual.setDato(sucesor.getDato());
+            padre = padreSucesor;
+            actual = sucesor;
+        }
+
+        // casos 1 y 2: el unico hijo (o null si es hoja) sube a su lugar
+        NodoArbol<T> hijo = actual.getIzquierdo() != null
+                ? actual.getIzquierdo() : actual.getDerecho();
+        if (padre == null) {
+            raiz = hijo;
+        } else if (padre.getIzquierdo() == actual) {
+            padre.setIzquierdo(hijo);
+        } else {
+            padre.setDerecho(hijo);
+        }
+        cantidad--;
+        return true;
     }
 
     public void vaciar() {

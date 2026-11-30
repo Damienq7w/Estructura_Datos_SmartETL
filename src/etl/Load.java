@@ -174,7 +174,12 @@ public class Load {
                 escribirLinea(out, "  Rango de fechas: " + resumen.getFechaMinima()
                         + " a " + resumen.getFechaMaxima());
                 escribirLinea(out, "  Condados con casos: " + resumen.getCondadosConCasos());
+                escribirLinea(out, "  Condados con mas casos:");
                 for (String linea : resumen.getCondadosConMasCasos()) {
+                    escribirLinea(out, "  - " + linea);
+                }
+                escribirLinea(out, "  Estados con mas casos:");
+                for (String linea : resumen.getEstadosConMasCasos()) {
                     escribirLinea(out, "  - " + linea);
                 }
                 escribirLinea(out, "");
