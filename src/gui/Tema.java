@@ -126,16 +126,20 @@ public final class Tema {
         textos.setOpaque(false);
         textos.add(t, BorderLayout.NORTH);
         textos.add(s, BorderLayout.SOUTH);
+        JLabel logo = new JLabel(new javax.swing.ImageIcon(Iconos.logo(48)));
+        logo.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 14));
+        panel.add(logo, BorderLayout.WEST);
         panel.add(textos, BorderLayout.CENTER);
         panel.add(derecha, BorderLayout.EAST);
         return panel;
     }
 
     /** Titulo grande y una linea que explica la pestana, encima de su contenido. */
-    public static JPanel seccion(String titulo, String descripcion, JComponent contenido) {
+    public static JPanel seccion(String titulo, String descripcion, javax.swing.Icon icono, JComponent contenido) {
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBackground(FONDO);
-        JLabel t = new JLabel(titulo);
+        JLabel t = new JLabel(titulo, icono, JLabel.LEFT);
+        t.setIconTextGap(10);
         t.setFont(TITULO);
         t.setForeground(PRIMARIO);
         JLabel d = new JLabel(descripcion);
