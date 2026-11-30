@@ -1,7 +1,9 @@
 package gui;
 
+import algoritmos.BFS;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.nio.file.Path;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -9,9 +11,12 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
+import estructuras.Grafo;
 import estructuras.Pila;
 import etl.EjecutorETL;
+import ia.PromptsGrafoErrores;
 import menu.EstadoETL;
+import model.Condado;
 import model.ErrorETL;
 import model.ResumenETL;
 import model.TipoError;
@@ -43,6 +48,8 @@ public class PanelErrores extends JPanel {
         JButton rechazos = new JButton("Rechazos por motivo");
         JButton ultimos = new JButton("Ultimos errores");
         JButton filtrar = new JButton("Filtrar por tipo");
+        JTextField fipsGrafo = new JTextField("01001", 6);
+        JButton prompts = new JButton("Generar prompts IA");
 
         rechazos.addActionListener(e -> Componentes.enSegundoPlano(rechazos, salida,
                 () -> textoRechazos(etlListo().getResumen())));
@@ -50,6 +57,8 @@ public class PanelErrores extends JPanel {
                 () -> textoUltimos(etlListo().getErrores(), null)));
         filtrar.addActionListener(e -> Componentes.enSegundoPlano(filtrar, salida,
                 () -> textoFiltrado(etlListo().getErrores(), filtro.getText())));
+        prompts.addActionListener(e -> Componentes.enSegundoPlano(prompts, salida,
+                () -> generarPrompts(fipsGrafo.getText())));
 
         JPanel controles = new JPanel(new FlowLayout(FlowLayout.LEFT));
         controles.add(rechazos);
@@ -57,6 +66,9 @@ public class PanelErrores extends JPanel {
         controles.add(new JLabel("Tipo:"));
         controles.add(filtro);
         controles.add(filtrar);
+        controles.add(new JLabel("FIPS para IA:"));
+        controles.add(fipsGrafo);
+        controles.add(prompts);
         add(Componentes.conResultado(controles, salida), BorderLayout.CENTER);
     }
 
@@ -66,6 +78,36 @@ public class PanelErrores extends JPanel {
 
     private EjecutorETL etlListo() {
         return Componentes.etlListo(estado);
+    }
+
+    // ---------------------------------------------------------------------
+    // Boton "Generar prompts IA"
+    // ---------------------------------------------------------------------
+
+    /**
+     * Arma los prompts explicar_grafo y analizar_errores con los numeros de
+     * esta ejecucion y los guarda en output/ia/prompts/. Despues se pegan
+     * a mano en Gemini (modo manual).
+     */
+    private String generarPrompts(String fips) {
+        try {
+            EjecutorETL etl = etlListo();
+            Grafo<Condado> grafo = etl.getGrafo();
+            int componentes = new BFS<Condado>().contarComponentes(grafo);
+
+            PromptsGrafoErrores generador = new PromptsGrafoErrores();
+            String grafoTexto = generador.generarExplicarGrafo(grafo, componentes, fips);
+            String erroresTexto = generador.generarAnalizarErrores(etl.getResumen());
+            Path rutaGrafo = generador.guardar(PromptsGrafoErrores.EXPLICAR_GRAFO, grafoTexto);
+            Path rutaErrores = generador.guardar(PromptsGrafoErrores.ANALIZAR_ERRORES, erroresTexto);
+
+            return "Prompts guardados:\n  " + rutaGrafo + "\n  " + rutaErrores
+                    + "\n\nPegalos en Gemini y guarda cada respuesta en output/ia/respuestas/.\n\n"
+                    + "===== " + PromptsGrafoErrores.EXPLICAR_GRAFO + " =====\n" + grafoTexto
+                    + "\n===== " + PromptsGrafoErrores.ANALIZAR_ERRORES + " =====\n" + erroresTexto;
+        } catch (Exception ex) {
+            return "No se pudieron generar los prompts: " + ex.getMessage();
+        }
     }
 
     // ---------------------------------------------------------------------
