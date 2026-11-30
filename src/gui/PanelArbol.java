@@ -30,6 +30,7 @@ public class PanelArbol extends JPanel {
 
     private final EstadoETL estado;
     private final JTextArea salida = Componentes.areaResultado();
+    private final LienzoArbol lienzo = new LienzoArbol();
 
     public PanelArbol(EstadoETL estado) {
         super(new BorderLayout());
@@ -51,6 +52,11 @@ public class PanelArbol extends JPanel {
             Componentes.enSegundoPlano(comparar, salida, () -> compararBusquedas(f, d));
         });
         datos.addActionListener(e -> Componentes.enSegundoPlano(datos, salida, this::alturaYRecorridos));
+        // clic en un nodo del dibujo: se busca ese condado
+        lienzo.alElegirNodo(f -> {
+            fips.setText(f);
+            Componentes.enSegundoPlano(buscar, salida, () -> buscarCondado(f));
+        });
 
         JPanel controles = new JPanel(new FlowLayout(FlowLayout.LEFT));
         controles.add(new JLabel("FIPS:"));
@@ -60,7 +66,7 @@ public class PanelArbol extends JPanel {
         controles.add(buscar);
         controles.add(comparar);
         controles.add(datos);
-        add(Componentes.conResultado(controles, salida), BorderLayout.CENTER);
+        add(Componentes.conResultado(controles, salida, lienzo), BorderLayout.CENTER);
     }
 
     public String buscarCondado(String fips) {
@@ -68,6 +74,7 @@ public class PanelArbol extends JPanel {
         ArbolBST<IndiceCondado> arbol = Componentes.etlListo(estado).getArbol();
         IndiceCondado indice = IndiceCondado.buscar(arbol, f);
         int comparaciones = arbol.getComparaciones();
+        dibujar(LienzoArbol.busqueda(arbol, f));
         if (indice == null) {
             return "No hay ningun condado con FIPS " + f + ".\n"
                     + "El arbol lo descarto en " + comparaciones + " comparaciones (sin recorrer los "
@@ -118,6 +125,7 @@ public class PanelArbol extends JPanel {
         CasoDiario enArbol = busqueda.porFipsYFechaEnArbol(etl.getArbol(), f, d);
         double msArbol = (System.nanoTime() - t0) / 1_000_000.0;
         int compArbol = busqueda.getComparaciones();
+        dibujar(LienzoArbol.busqueda(etl.getArbol(), f));
 
         StringBuilder t = new StringBuilder("BUSQUEDA COMPARADA: FIPS " + f + " en " + d + "\n\n");
         t.append(enArbol == null ? "No existe ese registro.\n\n"
@@ -140,6 +148,7 @@ public class PanelArbol extends JPanel {
     public String alturaYRecorridos() {
         EjecutorETL etl = Componentes.etlListo(estado);
         ArbolBST<IndiceCondado> arbol = etl.getArbol();
+        dibujar(LienzoArbol.general(arbol));
         StringBuilder t = new StringBuilder("ARBOL BST DE CONDADOS (clave: FIPS)\n\n");
         t.append(String.format("Nodos:                        %,d%n", arbol.tamanio()));
         t.append(String.format("Condados fuera de catalogo:   %,d (aparecen en casos, no en condados.csv)%n",
@@ -164,6 +173,11 @@ public class PanelArbol extends JPanel {
             t.append(indice.getFips()).append(' ');
         }
         return t.append("\n\n").toString();
+    }
+
+    /** El dibujo se cambia en el hilo de la ventana. */
+    private void dibujar(LienzoArbol.Vista vista) {
+        javax.swing.SwingUtilities.invokeLater(() -> lienzo.mostrar(vista));
     }
 
     /** El FIPS siempre es texto de 5 digitos; "1001" se completa a "01001". */

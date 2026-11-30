@@ -41,11 +41,9 @@ import model.ResumenETL;
  * Pestana Reporte IA: la clave de Gemini, el prompt, la respuesta y el
  * reporte final en HTML y PDF.
  *
- * Dos modos:
- *  - automatico: con la clave escrita en esta pestana (o en la variable de
- *    entorno GEMINI_API_KEY) el programa envia el prompt a Gemini;
- *  - manual: sin clave, se copia output/ia/prompts/reporte_final.txt en
- *    Gemini y se pega la respuesta en output/ia/respuestas/reporte_final.md.
+ * El reporte lo redacta Gemini: el PDF solo se genera despues de que Gemini
+ * respondio en esta sesion, por la API, para el ETL que esta cargado. Sin
+ * clave, o con una respuesta vieja de otra corrida, no hay PDF.
  *
  * La clave solo vive en memoria: no se guarda en disco ni se muestra.
  */
@@ -62,7 +60,11 @@ public class PanelReporte extends JPanel {
     private final JLabel estadoClave = new JLabel();
 
     private char[] clave = new char[0];
-    private String origenRespuesta = AnalizadorIA.ORIGEN_MANUAL;
+    // ultima respuesta de Gemini y el ETL para el que se pidio (si se corre otro ETL, ya no vale)
+    private String respuestaIA;
+    private EjecutorETL etlDeRespuesta;
+    private String origenRespuesta;
+    private final JButton pdf = Tema.principal(new JButton("3. Generar reporte PDF"));
 
     public PanelReporte(EstadoETL estado) {
         super(new BorderLayout());
@@ -137,7 +139,7 @@ public class PanelReporte extends JPanel {
             borrar(clave);
             clave = new char[0];
             actualizarEstadoClave("");
-            salida.setText("Clave olvidada. Queda el modo manual.");
+            salida.setText("Clave olvidada. Para generar el reporte hace falta una clave de Gemini.");
         });
 
         JPanel filaClave = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -156,24 +158,27 @@ public class PanelReporte extends JPanel {
         filaModelo.add(estadoClave);
 
         // --- pasos del reporte ---
+        JTextField pregunta = new JTextField(26);
+        pregunta.setToolTipText("Opcional: algo que Gemini debe analizar, por ejemplo: por que Vecindad rechaza tantas filas");
         JButton preparar = new JButton("1. Preparar prompt");
         JButton enviar = Tema.principal(new JButton("2. Enviar a Gemini"));
-        JButton leer = new JButton("2b. Leer respuesta manual");
-        JButton pdf = Tema.principal(new JButton("3. Generar reporte PDF"));
+        pdf.setEnabled(false);
+        pdf.setToolTipText("Se activa cuando Gemini responde (2. Enviar a Gemini)");
 
-        preparar.addActionListener(e -> Componentes.enSegundoPlano(preparar, salida, this::prepararPrompt));
+        preparar.addActionListener(e -> Componentes.enSegundoPlano(preparar, salida, () -> prepararPrompt(pregunta.getText())));
         enviar.addActionListener(e -> {
             String modelo = modeloElegido(campoModelo);
-            Componentes.enSegundoPlano(enviar, salida, () -> enviarAGemini(modelo));
+            String texto = pregunta.getText();
+            Componentes.enSegundoPlano(enviar, salida, () -> enviarAGemini(modelo, texto));
         });
-        leer.addActionListener(e -> Componentes.enSegundoPlano(leer, salida, this::leerRespuestaManual));
         pdf.addActionListener(e -> Componentes.enSegundoPlano(pdf, salida, () -> generarReporte(true)));
 
         JPanel filaPasos = new JPanel(new FlowLayout(FlowLayout.LEFT));
         filaPasos.add(preparar);
         filaPasos.add(enviar);
-        filaPasos.add(leer);
         filaPasos.add(pdf);
+        filaPasos.add(new JLabel("Pregunta para Gemini (opcional):"));
+        filaPasos.add(pregunta);
 
         JPanel controles = new JPanel(new GridLayout(3, 1));
         controles.add(filaClave);
@@ -189,10 +194,12 @@ public class PanelReporte extends JPanel {
                 + "  - Si un modelo falla, elija otro o pulse \"Ver modelos de mi clave\".\n\n"
                 + "Pasos del reporte:\n"
                 + "  - Corra el ETL en la pestana ETL.\n"
-                + "  - 1. Preparar prompt, 2. Enviar a Gemini, 3. Generar reporte PDF.\n"
-                + "  - Sin clave: modo manual (copiar el prompt en Gemini y 2b. Leer respuesta).\n\n"
-                + "El PDF sale en output/reportes/reporte_final.pdf con las cifras del ETL, "
-                + "el analisis de Gemini y los 7 flujogramas.");
+                + "  - 1. Preparar prompt (opcional, para ver que se envia).\n"
+                + "  - 2. Enviar a Gemini: Gemini analiza las cifras (causas de los rechazos, conclusiones y recomendaciones).\n"
+                + "  - Si escribe una pregunta en el campo, Gemini la responde en su propia seccion.\n"
+                + "  - 3. Generar reporte PDF: se activa solo cuando Gemini respondio.\n\n"
+                + "El reporte lo escribe Gemini, asi que sin clave no se genera. El PDF sale en "
+                + "output/reportes/reporte_final.pdf con las cifras del ETL, el texto de Gemini y los 7 flujogramas.");
     }
 
     private static String modeloElegido(JComboBox<String> combo) {
@@ -256,7 +263,7 @@ public class PanelReporte extends JPanel {
 
     private void actualizarEstadoClave(String origen) {
         if (clave.length == 0) {
-            estadoClave.setText("Sin clave: modo manual");
+            estadoClave.setText("Sin clave: no se puede generar el reporte");
             estadoClave.setForeground(Tema.AVISO);
         } else {
             estadoClave.setText("Clave cargada (" + origen + ")");
@@ -269,74 +276,79 @@ public class PanelReporte extends JPanel {
     // ---------------------------------------------------------------
 
     /** Arma el prompt solo con numeros del resumen y lo guarda en output/ia/prompts/. */
-    public String prepararPrompt() throws Exception {
-        String prompt = armarPrompt(Componentes.etlListo(estado));
+    public String prepararPrompt(String pregunta) throws Exception {
+        String prompt = armarPrompt(Componentes.etlListo(estado), pregunta);
         analizador.analizar(NOMBRE, prompt);
         return "Prompt guardado en " + analizador.rutaPrompt(NOMBRE) + "\n"
                 + "Solo lleva numeros del resumen: ningun registro de los datos sale del programa.\n\n"
-                + "Siguiente: 2. Enviar a Gemini (con clave) o modo manual:\n"
-                + analizador.instrucciones(NOMBRE) + "\n\n"
+                + "Siguiente: 2. Enviar a Gemini.\n\n"
                 + "------------------------------------------------------------\n" + prompt;
     }
 
-    /** Modo automatico. Sin clave explica el modo manual; si Gemini falla, dice por que. */
+    /** Envia el prompt a Gemini; si responde, queda lista la respuesta y se activa el PDF. */
     public String enviarAGemini(String modelo) throws Exception {
-        String prompt = armarPrompt(Componentes.etlListo(estado));
+        return enviarAGemini(modelo, "");
+    }
+
+    public String enviarAGemini(String modelo, String pregunta) throws Exception {
+        EjecutorETL etl = Componentes.etlListo(estado);
+        String prompt = armarPrompt(etl, pregunta);
         analizador.analizar(NOMBRE, prompt);
         if (clave.length == 0) {
-            return "No hay clave cargada, asi que se usa el modo manual:\n"
-                    + analizador.instrucciones(NOMBRE) + "\n\nDespues pulse \"2b. Leer respuesta manual\".";
+            return SIN_CLAVE;
         }
         String respuesta;
         try {
             respuesta = new ClienteGemini(clave, modelo).generar(prompt);
         } catch (Exception e) {
-            return "No se pudo obtener la respuesta de Gemini.\n" + e.getMessage() + "\n\n"
-                    + "Revise la clave y el modelo, o use el modo manual:\n" + analizador.instrucciones(NOMBRE);
+            return "LA LLAMADA A GEMINI FALLO con " + modelo + "\n" + e.getMessage() + "\n\n"
+                    + "Revise la clave o elija otro modelo y pulse Probar. Sin respuesta de Gemini no hay reporte.";
         }
         Path archivo = analizador.rutaRespuesta(NOMBRE);
         Files.createDirectories(archivo.getParent());
         Files.writeString(archivo, respuesta, StandardCharsets.UTF_8);
+        respuestaIA = respuesta;
+        etlDeRespuesta = etl;
         origenRespuesta = ClienteGemini.ORIGEN_AUTOMATICO + ", modelo " + modelo;
         registrar(modelo, respuesta);
-        return "Respuesta de Gemini guardada en " + archivo + "\n"
+        SwingUtilities.invokeLater(() -> pdf.setEnabled(true));
+        return "GEMINI REDACTO EL REPORTE CORRECTAMENTE (" + modelo + ")\n\n"
+                + "Respuesta guardada en " + archivo + "\n"
                 + controlCifras(respuesta) + "\n\nSiguiente: 3. Generar reporte PDF.\n\n"
                 + "------------------------------------------------------------\n" + respuesta;
     }
 
-    /** Modo manual: lee la respuesta que la persona pego en output/ia/respuestas/. */
-    public String leerRespuestaManual() throws Exception {
-        String prompt = armarPrompt(Componentes.etlListo(estado));
-        String respuesta = analizador.analizar(NOMBRE, prompt);
-        if (respuesta == null) {
-            return "Todavia no hay respuesta.\n" + analizador.instrucciones(NOMBRE);
-        }
-        origenRespuesta = AnalizadorIA.ORIGEN_MANUAL;
-        return "Respuesta leida de " + analizador.rutaRespuesta(NOMBRE) + "\n" + controlCifras(respuesta)
-                + "\n\n------------------------------------------------------------\n" + respuesta;
-    }
+    static final String SIN_CLAVE = "FALTA LA CLAVE DE GEMINI\n\n"
+            + "El reporte lo redacta Gemini, asi que sin clave no se puede generar.\n"
+            + "  - Cree la clave gratis en aistudio.google.com/apikey.\n"
+            + "  - Pulse Pegar y luego Probar.\n"
+            + "  - Despues: 2. Enviar a Gemini y 3. Generar reporte PDF.";
 
-    /** HTML siempre; PDF con Edge si esta. abrir=false para las pruebas. */
+    /**
+     * Arma el HTML y el PDF con el texto de Gemini. Se niega si Gemini todavia
+     * no respondio en esta sesion o si respondio para otra corrida del ETL.
+     * abrir=false para las pruebas.
+     */
     public String generarReporte(boolean abrir) throws Exception {
         EjecutorETL etl = Componentes.etlListo(estado);
-        Path archivoRespuesta = analizador.rutaRespuesta(NOMBRE);
-        String textoIA = Files.isRegularFile(archivoRespuesta)
-                ? Files.readString(archivoRespuesta, StandardCharsets.UTF_8) : null;
+        if (respuestaIA == null || etlDeRespuesta != etl) {
+            SwingUtilities.invokeLater(() -> pdf.setEnabled(false));
+            throw new IllegalStateException(respuestaIA == null
+                    ? "El reporte lo redacta Gemini: primero pegue su clave, pulse Probar y luego 2. Enviar a Gemini."
+                    : "El ETL se volvio a ejecutar: pulse 2. Enviar a Gemini otra vez para que redacte el reporte de esta corrida.");
+        }
+        String textoIA = respuestaIA;
 
         ReporteFinal reporte = new ReporteFinal();
         Path html = reporte.generarHtml(etl, textoIA, origenRespuesta);
-        if (textoIA != null) {
-            analizador.guardarReporte(NOMBRE, "Reporte final del ETL redactado por la IA", origenRespuesta, textoIA);
-        }
-        StringBuilder t = new StringBuilder("Reporte HTML: ").append(html.toAbsolutePath()).append('\n');
-        if (textoIA == null) {
-            t.append("Aviso: todavia no hay respuesta de Gemini; la seccion 4 del reporte queda pendiente.\n");
-        }
+        analizador.guardarReporte(NOMBRE, "Reporte final del ETL redactado por la IA", origenRespuesta, textoIA);
+        StringBuilder t = new StringBuilder("REPORTE GENERADO CON GEMINI\n\nReporte HTML: ")
+                .append(html.toAbsolutePath()).append('\n');
         try {
-            Path pdf = reporte.convertirPdf(html);
-            t.append("Reporte PDF:  ").append(pdf.toAbsolutePath()).append('\n');
+            Path archivoPdf = reporte.convertirPdf(html);
+            t.append("Reporte PDF:  ").append(archivoPdf.toAbsolutePath()).append('\n');
             if (abrir && Desktop.isDesktopSupported()) {
-                Desktop.getDesktop().open(pdf.toFile());
+                Desktop.getDesktop().open(archivoPdf.toFile());
             }
         } catch (Exception e) {
             t.append("No se pudo crear el PDF: ").append(e.getMessage()).append('\n');
@@ -353,6 +365,11 @@ public class PanelReporte extends JPanel {
     // ---------------------------------------------------------------
 
     public String armarPrompt(EjecutorETL etl) throws Exception {
+        return armarPrompt(etl, "");
+    }
+
+    /** pregunta: texto libre del equipo (puede ir vacio); Gemini la responde en su propia seccion. */
+    public String armarPrompt(EjecutorETL etl, String pregunta) throws Exception {
         ResumenETL r = etl.getResumen();
         Bitacora bitacora = new Bitacora(10);
         bitacora.activar();
@@ -380,8 +397,38 @@ public class PanelReporte extends JPanel {
         p.append("Grafo de vecindad: ").append(etl.getGrafo().numeroVertices()).append(" vertices, ")
                 .append(etl.getGrafo().numeroAristas()).append(" aristas\n");
 
+        int nodos = etl.getArbol().tamanio();
+        p.append("Altura minima posible del arbol: ")
+                .append((int) Math.ceil(Math.log(nodos + 1) / Math.log(2))).append('\n');
+
+        // porcentajes ya calculados: Gemini interpreta, no hace aritmetica
+        p.append("\nPorcentaje rechazado por archivo\n")
+                .append(porcentaje("Casos diarios", r.getCasos()))
+                .append(porcentaje("Condados", r.getCondados()))
+                .append(porcentaje("Vecindad", r.getVecindad()));
+        p.append("\nQue significa cada motivo de rechazo (reglas del programa)\n")
+                .append("- CONDADO_DESCONOCIDO: fila sin FIPS cuyo condado dice Unknown (casos sin ubicar)\n")
+                .append("- AREA_SIN_FIPS: fila sin FIPS con nombre de un area que no es condado (New York City, Kansas City, Joplin)\n")
+                .append("- NO_ES_CONDADO: fila del catalogo que es un pais o un estado\n")
+                .append("- DUPLICADO: registro ya cargado; en vecindad cada par de condados viene en los dos sentidos (A-B y B-A)\n")
+                .append("- AUTO_VECINDAD: el archivo de vecindad lista a cada condado como vecino de si mismo\n")
+                .append("- COLUMNAS_INCOMPLETAS, VALOR_NO_NUMERICO, VALOR_NEGATIVO, FECHA_INVALIDA: errores de formato\n")
+                .append("- Advertencias: el registro se acepto pero le falta un dato (por ejemplo muertes vacias)\n")
+                .append("- Reparados: el programa corrigio el dato y lo acepto (por ejemplo un FIPS de 4 digitos completado a 5)\n");
+
         p.append("\n").append(leer(EJEMPLO_REPORTE)).append("\n\n").append(leer(EJEMPLO_FLUJOGRAMA)).append('\n');
+        String q = pregunta == null ? "" : pregunta.strip();
+        if (!q.isEmpty()) {
+            p.append("\nAl final agrega la seccion \"## Respuesta a la pregunta\" y responde, con las cifras del resumen, ")
+                    .append("esta pregunta del equipo: ").append(q).append('\n');
+        }
         return p.toString();
+    }
+
+    private static String porcentaje(String archivo, ResumenETL.Contadores c) {
+        double pct = c.getLeidos() == 0 ? 0 : 100.0 * c.getRechazados() / c.getLeidos();
+        return String.format(java.util.Locale.ROOT, "%s: %.2f %% (%d de %d)%n",
+                archivo, pct, c.getRechazados(), c.getLeidos());
     }
 
     private static String leer(Path archivo) throws Exception {

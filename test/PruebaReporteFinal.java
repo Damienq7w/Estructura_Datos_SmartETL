@@ -61,6 +61,26 @@ public class PruebaReporteFinal {
                 prompt.contains("Leídos: 42") && prompt.contains("flowchart TD")
                         && prompt.contains("## Conclusiones") && !prompt.contains("2021-03-01,"),
                 prompt.length() + " caracteres");
+        reportar("Prompt: pide analisis, con porcentajes y motivos explicados",
+                prompt.contains("## Recomendaciones") && prompt.contains("## Analisis de los rechazos")
+                        && prompt.contains("Porcentaje rechazado por archivo") && prompt.contains("AUTO_VECINDAD:")
+                        && !prompt.contains("## Respuesta a la pregunta"), "");
+        String conPregunta = new PanelReporte(estado).armarPrompt(ejecutor, "por que Vecindad rechaza tanto");
+        reportar("Prompt: la pregunta del equipo va al final",
+                conPregunta.contains("## Respuesta a la pregunta") && conPregunta.strip().endsWith("por que Vecindad rechaza tanto"),
+                "");
+
+        // el PDF lo redacta Gemini: sin respuesta de Gemini en esta sesion no se genera,
+        // aunque haya una respuesta vieja guardada en output/ia/respuestas/
+        boolean sinGemini = false;
+        try {
+            new PanelReporte(estado).generarReporte(false);
+        } catch (IllegalStateException e) {
+            sinGemini = e.getMessage().contains("Gemini");
+        }
+        reportar("Sin respuesta de Gemini no hay reporte", sinGemini, "deberia negarse");
+        String sinClave = new PanelReporte(estado).enviarAGemini("gemini-3.5-flash");
+        reportar("Enviar sin clave lo avisa", sinClave.startsWith("FALTA LA CLAVE"), sinClave);
 
         String textoIA = "# Reporte\n\n## Resumen\nSe leyeron **42** casos; quedaron 36 validos y 6 rechazados.\n\n"
                 + "| Archivo | Leidos |\n| --- | --- |\n| Casos | 42 |\n\n- uno <b>\n\n```mermaid\nflowchart TD\n    N1[\"A\"] -->|1 vez| N2[\"B\"]\n```\n";

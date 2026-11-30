@@ -284,5 +284,8 @@ public class ArbolBST<T extends Comparable<T>> {
 
     public boolean estaVacio() { return raiz == null; }
 
+    // solo para dibujar el arbol en la interfaz (LienzoArbol); no modificarlo desde fuera
+    public NodoArbol<T> getRaiz() { return raiz; }
+
     public int getComparaciones() { return comparaciones; }
 }
