@@ -9,9 +9,24 @@ public class ListaEnlazada<T> implements Iterable<T> {
     private Nodo<T> cabeza;
     private Nodo<T> cola;
     private int tamanio;
+    private OyenteEventos oyente;
+
+    public ListaEnlazada() {
+        this(null);
+    }
+
+    /** Crea una lista que avisa sus pasos al oyente, si se proporciona. */
+    public ListaEnlazada(OyenteEventos oyente) {
+        this.oyente = oyente;
+    }
+
+    public void setOyente(OyenteEventos oyente) {
+        this.oyente = oyente;
+    }
 
     // agrega al final usando la cola, sin recorrer nada
     public void insertar(T dato) {
+        avisarInsercion(dato);
         Nodo<T> nuevo = new Nodo<>(dato);
         if (cabeza == null) {
             cabeza = nuevo;
@@ -21,10 +36,12 @@ public class ListaEnlazada<T> implements Iterable<T> {
             cola = nuevo;
         }
         tamanio++;
+        avisarEnlace("dato", dato);
     }
 
     // agrega antes de la cabeza
     public void insertarAlInicio(T dato) {
+        avisarInsercion(dato);
         Nodo<T> nuevo = new Nodo<>(dato);
         if (cabeza == null) {
             cabeza = nuevo;
@@ -34,6 +51,7 @@ public class ListaEnlazada<T> implements Iterable<T> {
             cabeza = nuevo;
         }
         tamanio++;
+        avisarEnlace("dato", dato);
     }
 
     // camina desde la cabeza hasta la posicion pedida
@@ -53,6 +71,10 @@ public class ListaEnlazada<T> implements Iterable<T> {
         Nodo<T> actual = cabeza;
         Nodo<T> anterior = null;
         while (actual != null) {
+            if (oyente != null) {
+                oyente.evento("LISTA_ENLAZADA", "COMPARAR",
+                        "buscado=" + dato + ", actual=" + actual.getDato());
+            }
             if (actual.getDato().equals(dato)) {
                 if (anterior == null) {
                     cabeza = actual.getSiguiente();
@@ -63,6 +85,7 @@ public class ListaEnlazada<T> implements Iterable<T> {
                     cola = anterior;
                 }
                 tamanio--;
+                avisarEnlace("eliminado", dato);
                 return true;
             }
             anterior = actual;
@@ -82,6 +105,19 @@ public T ultimo() {
 }
 
     public boolean estaVacia() { return tamanio == 0; }
+
+    private void avisarInsercion(T dato) {
+        if (oyente != null) {
+            oyente.evento("LISTA_ENLAZADA", "INSERTAR", "dato=" + dato);
+        }
+    }
+
+    private void avisarEnlace(String campo, T dato) {
+        if (oyente != null) {
+            oyente.evento("LISTA_ENLAZADA", "ENLAZAR",
+                    campo + "=" + dato + ", tamanio=" + tamanio);
+        }
+    }
 
     // imprime solo los primeros n, no toda la lista
     public void mostrar(int n) {
