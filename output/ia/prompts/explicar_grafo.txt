@@ -1,0 +1,17 @@
+Explica en español el grafo de esta ejecución usando la cantidad de vértices, aristas y componentes conectados. Describe los vecinos del condado indicado. Conserva las cifras y señala cualquier dato que falte.
+
+Datos del grafo (no dirigido, listas de adyacencia)
+Vértices (condados): 3234
+Aristas (pares de condados vecinos): 9483
+Componentes conectados (grupos separados): 17
+Máximo de vecinos de un condado: 14
+
+Condado indicado
+01001 | Autauga County | AL
+Cantidad de vecinos: 5
+FIPS | Condado | Estado
+01021 | Chilton County | AL
+01047 | Dallas County | AL
+01051 | Elmore County | AL
+01085 | Lowndes County | AL
+01101 | Montgomery County | AL

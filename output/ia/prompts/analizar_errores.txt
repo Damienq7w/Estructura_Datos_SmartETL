@@ -1,0 +1,12 @@
+Resume en español los errores de esta ejecución usando únicamente la tabla de conteos por tipo. Identifica las categorías más frecuentes y conserva las cifras.
+
+Tabla de conteos por tipo de error
+Archivo | Tipo de error | Cantidad
+casos | CONDADO_DESCONOCIDO | 9708
+casos | AREA_SIN_FIPS | 1095
+casos | TOTAL RECHAZADOS | 10803
+condados | NO_ES_CONDADO | 52
+condados | TOTAL RECHAZADOS | 52
+vecindad | DUPLICADO | 9483
+vecindad | AUTO_VECINDAD | 3234
+vecindad | TOTAL RECHAZADOS | 12717
