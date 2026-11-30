@@ -37,15 +37,25 @@ public final class Componentes {
     public static JTextArea areaResultado() {
         JTextArea area = new JTextArea(20, 80);
         area.setEditable(false);
-        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        area.setFont(Tema.MONO);
+        area.setBackground(Tema.FONDO_TEXTO);
+        area.setForeground(Tema.TEXTO);
+        area.setMargin(new java.awt.Insets(10, 12, 10, 12));
         return area;
     }
 
-    /** Panel con los controles arriba y el resultado abajo, con barra de desplazamiento. */
+    /**
+     * Panel con los controles arriba (en una tarjeta) y el resultado abajo.
+     * Todas las pestanas pasan por aqui, asi el diseno se cambia en un solo lugar.
+     */
     public static JPanel conResultado(JComponent controles, JTextArea salida) {
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.add(controles, BorderLayout.NORTH);
-        panel.add(new JScrollPane(salida), BorderLayout.CENTER);
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBackground(Tema.FONDO);
+        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        panel.add(Tema.tarjeta(controles), BorderLayout.NORTH);
+        JScrollPane desplazable = new JScrollPane(salida);
+        desplazable.setBorder(javax.swing.BorderFactory.createLineBorder(Tema.BORDE));
+        panel.add(desplazable, BorderLayout.CENTER);
         return panel;
     }
 
