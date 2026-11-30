@@ -11,7 +11,7 @@ un reporte analítico y generar flujogramas.
 | Documento | Contenido |
 | --- | --- |
 | [`docs/DOCUMENTACION.md`](docs/DOCUMENTACION.md) | Documentación general: arquitectura, estructuras, resultados, IA, interfaz y pruebas |
-| [`Documento/Informe_Final_SmartETL_Grupo04.docx`](Documento/Informe_Final_SmartETL_Grupo04.docx) | Informe final del grupo |
+| [`Documento/Informe_Final_SmartETL_Grupo04.pdf`](Documento/Informe_Final_SmartETL_Grupo04.pdf) · [`.docx`](Documento/Informe_Final_SmartETL_Grupo04.docx) | Informe final del grupo (PDF y Word) |
 | [`docs/PROYECTO.md`](docs/PROYECTO.md) | Plan del proyecto, reglas del equipo y rúbrica |
 | [`output/ia/INDICE.md`](output/ia/INDICE.md) | Evidencias del uso de IA |
 
@@ -164,7 +164,7 @@ data/                  la base (y data/pruebas/ con errores a propósito)
 prompts/               plantillas de prompts para Gemini
 output/                lo que genera el programa (diagramas/ e ia/ van al repo como evidencia)
 docs/                  documentación, plan y tareas del equipo
-Documento/             informes (primera entrega y final)
+Documento/             informe final (Word y PDF)
 tools/preparar_base.py descarga la base
 ```
 
