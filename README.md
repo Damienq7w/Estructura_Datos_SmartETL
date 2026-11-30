@@ -5,8 +5,8 @@
 Proyecto final integrador de Estructura de Datos. Sistema ETL que limpia **1.185.373 registros
 reales** de casos de COVID-19 por condado de Estados Unidos (año 2021) con estructuras de datos
 implementadas por el equipo (sin colecciones de `java.util`), los indexa en un **árbol BST**, modela
-la vecindad entre condados como **grafo** recorrido con **BFS y DFS**, y usa **Gemini** para redactar
-un reporte analítico y generar flujogramas.
+la vecindad entre condados como **grafo** recorrido con **BFS y DFS**, genera **flujogramas** a partir
+de una bitácora de las operaciones reales y usa **Gemini** para redactar un reporte analítico.
 
 | Documento | Contenido |
 | --- | --- |
