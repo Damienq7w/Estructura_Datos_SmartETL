@@ -33,10 +33,20 @@ public final class Tema {
     public static final Color AVISO = new Color(0xF2994A);
 
     public static final Font NORMAL = new Font("Segoe UI", Font.PLAIN, 13);
-    public static final Font NEGRITA = new Font("Segoe UI", Font.BOLD, 13);
-    public static final Font MONO = new Font("Consolas", Font.PLAIN, 13);
+    public static final Font NEGRITA = new Font("Segoe UI Semibold", Font.PLAIN, 13);
+    public static final Font TITULO = new Font("Segoe UI Semibold", Font.PLAIN, 19);
+    public static final Font MONO = new Font(existe("Cascadia Mono") ? "Cascadia Mono" : "Consolas", Font.PLAIN, 13);
 
     private Tema() {
+    }
+
+    private static boolean existe(String familia) {
+        for (String f : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
+            if (f.equals(familia)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Se llama una vez, antes de crear la ventana. */
@@ -63,23 +73,81 @@ public final class Tema {
         for (String clave : claves) {
             UIManager.put(clave, NORMAL);
         }
-        UIManager.put("TabbedPane.font", NEGRITA);
-        UIManager.put("TabbedPane.tabInsets", new Insets(6, 16, 6, 16));
+        UIManager.put("TabbedPane.font", NEGRITA.deriveFont(14f));
+        UIManager.put("TabbedPane.tabInsets", new Insets(8, 20, 8, 20));
+        UIManager.put("ToolTip.background", Color.WHITE);
     }
 
-    /** Encabezado oscuro con titulo y subtitulo, arriba de la ventana. */
+    /**
+     * Encabezado oscuro con degradado, titulo y subtitulo. Abajo tiene una
+     * linea de acento con un brillo que la recorre despacio (animacion suave).
+     */
     public static JPanel encabezado(String titulo, String subtitulo) {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBackground(PRIMARIO);
-        panel.setBorder(BorderFactory.createEmptyBorder(12, 18, 12, 18));
+        JPanel panel = new JPanel(new BorderLayout()) {
+            private final long inicio = System.currentTimeMillis();
+            private final javax.swing.Timer reloj = new javax.swing.Timer(40, e -> {
+                if (isShowing()) {
+                    repaint(0, getHeight() - 4, getWidth(), 4);
+                }
+            });
+
+            {
+                reloj.start();
+            }
+
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g;
+                int w = getWidth();
+                int h = getHeight();
+                g2.setPaint(new java.awt.GradientPaint(0, 0, PRIMARIO, w, h, new Color(0x2B5C8F)));
+                g2.fillRect(0, 0, w, h);
+                g2.setColor(new Color(0x2F80ED));
+                g2.fillRect(0, h - 3, w, 3);
+                double avance = ((System.currentTimeMillis() - inicio) % 4000) / 4000.0;
+                int x = (int) (avance * (w + 300)) - 300;
+                g2.setPaint(new java.awt.GradientPaint(x, 0, new Color(0x2F80ED), x + 150, 0,
+                        new Color(0xA7D3FF), true));
+                g2.fillRect(x, h - 3, 300, 3);
+            }
+        };
+        panel.setBorder(BorderFactory.createEmptyBorder(14, 22, 16, 22));
         JLabel t = new JLabel(titulo);
-        t.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        t.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 24));
         t.setForeground(Color.WHITE);
         JLabel s = new JLabel(subtitulo);
         s.setFont(NORMAL);
         s.setForeground(new Color(0xCFE0F5));
-        panel.add(t, BorderLayout.NORTH);
-        panel.add(s, BorderLayout.SOUTH);
+        JLabel derecha = new JLabel("<html><div style='text-align:right'>Estructuras de Datos<br>"
+                + "Universidad Tecnica de Ambato</div></html>");
+        derecha.setFont(NORMAL);
+        derecha.setForeground(new Color(0xCFE0F5));
+        JPanel textos = new JPanel(new BorderLayout());
+        textos.setOpaque(false);
+        textos.add(t, BorderLayout.NORTH);
+        textos.add(s, BorderLayout.SOUTH);
+        panel.add(textos, BorderLayout.CENTER);
+        panel.add(derecha, BorderLayout.EAST);
+        return panel;
+    }
+
+    /** Titulo grande y una linea que explica la pestana, encima de su contenido. */
+    public static JPanel seccion(String titulo, String descripcion, JComponent contenido) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(FONDO);
+        JLabel t = new JLabel(titulo);
+        t.setFont(TITULO);
+        t.setForeground(PRIMARIO);
+        JLabel d = new JLabel(descripcion);
+        d.setFont(NORMAL);
+        d.setForeground(SUAVE);
+        JPanel cabecera = new JPanel(new BorderLayout(0, 2));
+        cabecera.setOpaque(false);
+        cabecera.setBorder(BorderFactory.createEmptyBorder(14, 16, 0, 16));
+        cabecera.add(t, BorderLayout.NORTH);
+        cabecera.add(d, BorderLayout.SOUTH);
+        panel.add(cabecera, BorderLayout.NORTH);
+        panel.add(contenido, BorderLayout.CENTER);
         return panel;
     }
 

@@ -16,9 +16,6 @@ import menu.EstadoETL;
  * Ventana del programa: una pestana por parte del proyecto.
  * Todas las pestanas comparten el mismo EstadoETL, asi lo que se corre
  * en la pestana ETL lo ven las demas.
- *
- * Responsable: SARA. Ya abre y muestra las 7 pestanas; falta lo que dice
- * docs/equipo/cierre/Sara.md (titulo, tamano, icono, aviso si faltan los datos).
  */
 public class VentanaPrincipal extends JFrame {
 
@@ -36,13 +33,27 @@ public class VentanaPrincipal extends JFrame {
                 BorderLayout.NORTH);
 
         JTabbedPane pestanas = new JTabbedPane();
-        pestanas.addTab("ETL", new PanelETL(estado, barraEstado));      // Sara
-        pestanas.addTab("Errores", new PanelErrores(estado));           // Luis
-        pestanas.addTab("Arbol", new PanelArbol(estado));               // Damian
-        pestanas.addTab("Grafo", new PanelGrafo(estado));               // Joel
-        pestanas.addTab("Ordenamiento", new PanelOrdenamiento(estado)); // Kenneth
-        pestanas.addTab("Flujogramas", new PanelFlujogramas(estado));   // Josue
-        pestanas.addTab("Reporte IA", new PanelReporte(estado));        // Damian
+        pestanas.addTab("ETL", Tema.seccion("Proceso ETL",                          
+                "Extraer los tres archivos, validar cada fila y cargar los datos limpios.",
+                new PanelETL(estado, barraEstado)));
+        pestanas.addTab("Errores", Tema.seccion("Errores del ETL",                  
+                "Rechazos por motivo y los ultimos errores guardados en la pila.",
+                new PanelErrores(estado)));
+        pestanas.addTab("Arbol", Tema.seccion("Arbol binario de busqueda",         
+                "Buscar un condado por FIPS y comparar contra la lista enlazada.",
+                new PanelArbol(estado)));
+        pestanas.addTab("Grafo", Tema.seccion("Grafo de vecindad",                 
+                "Vecinos de un condado, recorrido BFS, ruta mas corta y componentes conexas.",
+                new PanelGrafo(estado)));
+        pestanas.addTab("Ordenamiento", Tema.seccion("Ordenamiento",               
+                "Ranking de condados por casos: insercion contra seleccion, y DFS con ciclos.",
+                new PanelOrdenamiento(estado)));
+        pestanas.addTab("Flujogramas", Tema.seccion("Flujogramas",                 
+                "Los siete diagramas, dibujados y animados aqui mismo. Pase el raton por un nodo.",
+                new PanelFlujogramas(estado)));
+        pestanas.addTab("Reporte IA", Tema.seccion("Reporte final con IA",         
+                "Pegue su clave de Gemini, pruebela y genere el PDF con cifras y diagramas.",
+                new PanelReporte(estado)));
         add(pestanas, BorderLayout.CENTER);
 
         barraEstado.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 12));

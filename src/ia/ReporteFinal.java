@@ -62,7 +62,7 @@ public class ReporteFinal {
         // portada
         h.append("<section class=\"portada\"><p class=\"etiqueta\">Universidad Tecnica de Ambato · Estructuras de Datos</p>")
                 .append("<h1>SmartETL-DS + IA</h1><p class=\"sub\">Reporte final del proceso ETL de casos COVID-19 por condado</p>")
-                .append("<p>Grupo 04 · Damian Cunalata (lider), Joel, Josue, Kenneth, Luis, Sara</p>")
+                .append("<p>Grupo 04</p>")
                 .append("<p class=\"fecha\">Generado: ").append(fecha).append("</p></section>");
 
         // 1. cifras
