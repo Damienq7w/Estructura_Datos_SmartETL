@@ -71,6 +71,7 @@ public class ResumenETL {
     private String fechaMaxima = "";
     private int condadosConCasos;
     private final ListaEnlazada<String> condadosConMasCasos = new ListaEnlazada<>();
+    private final ListaEnlazada<String> estadosConMasCasos = new ListaEnlazada<>();
 
     public Contadores getCasos() { return casos; }
     public Contadores getCondados() { return condados; }
@@ -92,6 +93,9 @@ public class ResumenETL {
 
     /** Lineas de texto ya armadas, por ejemplo "Los Angeles, CA: 1234567 casos". */
     public ListaEnlazada<String> getCondadosConMasCasos() { return condadosConMasCasos; }
+
+    /** Lineas de texto ya armadas, por ejemplo "California: 3812345 casos". */
+    public ListaEnlazada<String> getEstadosConMasCasos() { return estadosConMasCasos; }
 
     /** true si los tres archivos cuadran: leidos = validos + rechazados. */
     public boolean cuadra() {

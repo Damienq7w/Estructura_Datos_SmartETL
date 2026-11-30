@@ -1,7 +1,9 @@
 package algoritmos;
 
+import estructuras.ArbolBST;
 import estructuras.ListaEnlazada;
 import model.CasoDiario;
+import model.IndiceCondado;
 
 public class Busqueda {
 
@@ -68,6 +70,28 @@ public class Busqueda {
     /**
      * @return cuántos registros se revisaron en la última búsqueda
      */
+    // la misma busqueda con el arbol de condados: se baja por el arbol hasta
+    // el condado y luego se recorre solo su historial. Las comparaciones
+    // suman las del arbol y las del historial
+    public CasoDiario porFipsYFechaEnArbol(ArbolBST<IndiceCondado> arbol, String fips, String fecha) {
+        comparaciones = 0;
+        if (arbol == null || fips == null || fecha == null) {
+            return null;
+        }
+        IndiceCondado indice = IndiceCondado.buscar(arbol, fips);
+        comparaciones = arbol.getComparaciones();
+        if (indice == null) {
+            return null;
+        }
+        for (CasoDiario caso : indice.getHistorial()) {
+            comparaciones++;
+            if (fecha.equals(caso.getFecha())) {
+                return caso;
+            }
+        }
+        return null;
+    }
+
     public int getComparaciones() {
         return comparaciones;
     }

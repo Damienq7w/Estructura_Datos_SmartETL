@@ -11,6 +11,20 @@ public class Pila<T> implements Iterable<T> {
 
     private Nodo<T> cima;
     private int tamanio;
+    private OyenteEventos oyente;
+
+    public Pila() {
+        this(null);
+    }
+
+    /** Crea una pila que avisa sus operaciones al oyente, si se proporciona. */
+    public Pila(OyenteEventos oyente) {
+        this.oyente = oyente;
+    }
+
+    public void setOyente(OyenteEventos oyente) {
+        this.oyente = oyente;
+    }
 
     /**
      * Agrega un dato sobre la cima. Complejidad O(1).
@@ -20,6 +34,7 @@ public class Pila<T> implements Iterable<T> {
         nuevo.setSiguiente(cima);
         cima = nuevo;
         tamanio++;
+        avisar("APILAR", dato);
     }
 
     /**
@@ -33,6 +48,7 @@ public class Pila<T> implements Iterable<T> {
         T dato = cima.getDato();
         cima = cima.getSiguiente();
         tamanio--;
+        avisar("DESAPILAR", dato);
         return dato;
     }
 
@@ -53,6 +69,13 @@ public class Pila<T> implements Iterable<T> {
 
     public int tamanio() {
         return tamanio;
+    }
+
+    private void avisar(String accion, T dato) {
+        if (oyente != null) {
+            oyente.evento("PILA", accion,
+                    "dato=" + String.valueOf(dato) + ", tamanio=" + tamanio);
+        }
     }
 
     /**

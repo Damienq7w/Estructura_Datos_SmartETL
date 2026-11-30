@@ -2,6 +2,7 @@ package etl;
 
 import java.io.IOException;
 
+import estructuras.ArbolBST;
 import estructuras.Cola;
 import estructuras.Grafo;
 import estructuras.ListaEnlazada;
@@ -9,6 +10,7 @@ import estructuras.Pila;
 import model.CasoDiario;
 import model.Condado;
 import model.ErrorETL;
+import model.IndiceCondado;
 import model.RegistroCrudo;
 import model.ResumenETL;
 import model.TipoError;
@@ -41,6 +43,10 @@ public class EjecutorETL {
     private boolean extraido;
     private boolean transformado;
     private ResumenETL resumen;
+
+    private ArbolBST<IndiceCondado> arbol;
+    private int condadosFueraDeCatalogo;
+    private int alturaAntesDeRebalancear;
 
     public EjecutorETL(String rutaCasos, String rutaCondados, String rutaVecindad, String carpetaSalida) {
         this.rutaCasos = rutaCasos;
@@ -100,9 +106,17 @@ public class EjecutorETL {
         transform.transformarCasos(colaCasos);
         transform.transformarVecindad(colaVecindad);
 
+        // arbol de condados: catalogo por medios, historiales con los casos
+        // validos y, como los FIPS fuera de catalogo lo desbalancean, se rearma
+        arbol = IndiceCondado.construirArbol(transform.getCondadosValidos());
+        condadosFueraDeCatalogo = IndiceCondado.llenarHistoriales(arbol, transform.getCasosValidos());
+        alturaAntesDeRebalancear = arbol.altura();
+        IndiceCondado.rebalancear(arbol);
+
         tiempoMs += System.currentTimeMillis() - inicio;
         transformado = true;
         resumen = armarResumen();
+        IndiceCondado.llenarResumen(arbol, resumen);
     }
 
     /** Load: escribe los archivos limpios, los errores y el reporte. Devuelve el resumen. */
@@ -184,6 +198,18 @@ public class EjecutorETL {
     }
 
     public Load getLoad() { return load; }
+
+    /** Arbol de condados con su historial de casos, ya balanceado. */
+    public ArbolBST<IndiceCondado> getArbol() {
+        verTransformado();
+        return arbol;
+    }
+
+    /** FIPS que aparecen en los casos y no en el catalogo de condados. */
+    public int getCondadosFueraDeCatalogo() { return condadosFueraDeCatalogo; }
+
+    /** Altura del arbol con los condados fuera de catalogo, antes de rearmarlo. */
+    public int getAlturaAntesDeRebalancear() { return alturaAntesDeRebalancear; }
 
     private void verTransformado() {
         if (!transformado) {

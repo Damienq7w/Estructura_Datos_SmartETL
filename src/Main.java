@@ -1,12 +1,45 @@
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.util.Scanner;
 
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+
+import gui.VentanaPrincipal;
 import menu.EstadoETL;
 import menu.MenuETL;
 
 public class Main {
 
     public static void main(String[] args) {
+        boolean pideConsola = args.length > 0 && args[0].equalsIgnoreCase("consola");
+
+        if (pideConsola) {
+            abrirConsola();
+        } else if (GraphicsEnvironment.isHeadless()) {
+            System.out.println("No hay pantalla disponible: se abre el menu de consola");
+            abrirConsola();
+        } else {
+            abrirVentana();
+        }
+    }
+
+    private static void abrirVentana() {
+        SwingUtilities.invokeLater(() -> {
+            String faltantes = archivosFaltantes();
+            if (!faltantes.isEmpty()) {
+                JOptionPane.showMessageDialog(null,
+                        "Faltan archivos de la base real:\n" + faltantes
+                                + "\nPara generarlos ejecute: python tools/preparar_base.py"
+                                + "\n\nPuede abrir igual y trabajar con los datos de prueba"
+                                + "\n(casilla de la pestana ETL).",
+                        "Faltan archivos de datos", JOptionPane.WARNING_MESSAGE);
+            }
+            new VentanaPrincipal(new EstadoETL()).setVisible(true);
+        });
+    }
+
+    private static void abrirConsola() {
         if (!verificarArchivos()) {
             return;
         }
@@ -29,6 +62,19 @@ public class Main {
         }
 
         teclado.close();
+    }
+
+    private static String archivosFaltantes() {
+        String[] rutas = { EstadoETL.RUTA_CASOS, EstadoETL.RUTA_CONDADOS, EstadoETL.RUTA_VECINDAD };
+        StringBuilder faltantes = new StringBuilder();
+
+        for (String ruta : rutas) {
+            if (!new File(ruta).exists()) {
+                faltantes.append("  - ").append(ruta).append("\n");
+            }
+        }
+
+        return faltantes.toString();
     }
 
     private static boolean verificarArchivos() {
